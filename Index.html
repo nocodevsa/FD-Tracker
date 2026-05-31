@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FD Tracker v5 — Statement Reconciliation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f14;--bg2:#13161d;--bg3:#1a1e28;--surface:#1e2330;--surface2:#252b3b;
+  --border:#2a3045;--border2:#343d55;--text:#e8eaf0;--text2:#8d93a8;--text3:#5a6070;
+  --accent:#4f8ef7;--accent2:#2d6fe0;--green:#22c87a;--green-bg:rgba(34,200,122,0.1);
+  --red:#f75a5a;--red-bg:rgba(247,90,90,0.1);--amber:#f5a623;--amber-bg:rgba(245,166,35,0.1);
+  --teal:#2dd4bf;--teal-bg:rgba(45,212,191,0.1);--purple:#a78bfa;--purple-bg:rgba(167,139,250,0.1);
+  --r:10px;--r-sm:6px;--shadow:0 4px 24px rgba(0,0,0,0.4);
+}
+html{font-size:16px;-webkit-font-smoothing:antialiased}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+.sidebar{width:220px;min-width:220px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;height:100vh;z-index:50;transition:transform 0.3s}
+.main{margin-left:220px;flex:1;min-width:0;padding:2rem}
+.logo{padding:1.5rem 1.25rem 1rem;border-bottom:1px solid var(--border)}
+.logo-title{font-family:'DM Serif Display',serif;font-size:1.25rem;color:var(--text);letter-spacing:-0.01em}
+.logo-sub{font-size:11px;color:var(--text3);margin-top:2px}
+nav{padding:1rem 0.75rem;flex:1}
+.nav-label{font-size:10px;font-weight:600;letter-spacing:0.12em;color:var(--text3);text-transform:uppercase;padding:0.5rem 0.5rem 0.25rem;margin-top:0.5rem}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r-sm);font-size:13.5px;color:var(--text2);cursor:pointer;margin-bottom:2px;transition:all 0.15s;border:none;background:none;width:100%;text-align:left}
+.nav-item:hover{background:var(--surface);color:var(--text)}
+.nav-item.active{background:rgba(79,142,247,0.12);color:var(--accent);font-weight:500}
+.nav-item svg{width:16px;height:16px;flex-shrink:0}
+.sidebar-bottom{padding:1rem;border-top:1px solid var(--border)}
+.page{display:none}.page.active{display:block}
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.75rem;flex-wrap:wrap;gap:12px}
+.page-title{font-family:'DM Serif Display',serif;font-size:1.6rem;color:var(--text);letter-spacing:-0.02em}
+.page-subtitle{font-size:13px;color:var(--text3);margin-top:2px}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:var(--r-sm);font-size:13px;font-weight:500;font-family:'DM Sans',sans-serif;cursor:pointer;border:1px solid var(--border2);background:var(--surface);color:var(--text);transition:all 0.15s}
+.btn:hover{background:var(--surface2)}
+.btn-primary{background:var(--accent);border-color:var(--accent2);color:#fff}
+.btn-primary:hover{background:var(--accent2)}
+.btn-danger{background:var(--red-bg);border-color:rgba(247,90,90,0.3);color:var(--red)}
+.btn-success{background:var(--green-bg);border-color:rgba(34,200,122,0.3);color:var(--green)}
+.btn-sm{padding:5px 11px;font-size:12px}
+.btn-icon{padding:7px;width:34px;height:34px;justify-content:center}
+.btn-group{display:flex;gap:8px;flex-wrap:wrap}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem}
+.card-title{font-size:12px;font-weight:600;letter-spacing:0.08em;color:var(--text3);text-transform:uppercase;margin-bottom:1rem}
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:1.75rem}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.1rem 1.25rem;position:relative;overflow:hidden;transition:border-color 0.2s}
+.metric:hover{border-color:var(--border2)}
+.metric-label{font-size:11.5px;color:var(--text2);margin-bottom:6px}
+.metric-value{font-family:'DM Serif Display',serif;font-size:1.6rem;letter-spacing:-0.02em;line-height:1}
+.metric-sub{font-size:11px;color:var(--text3);margin-top:5px}
+.metric-bar{height:3px;background:var(--bg3);border-radius:2px;margin-top:8px}
+.metric-bar-fill{height:100%;border-radius:2px;transition:width 0.5s ease}
+.metric-accent{position:absolute;top:0;right:0;width:3px;height:100%;border-radius:0 var(--r) var(--r) 0}
+.table-wrap{overflow-x:auto;border-radius:var(--r);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:var(--bg2);padding:10px 14px;text-align:left;font-size:11px;font-weight:600;letter-spacing:0.08em;color:var(--text3);text-transform:uppercase;border-bottom:1px solid var(--border);white-space:nowrap}
+tbody tr{border-bottom:1px solid var(--border);transition:background 0.1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:rgba(255,255,255,0.02)}
+tbody td{padding:11px 14px;color:var(--text);vertical-align:middle}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.badge-green{background:var(--green-bg);color:var(--green)}
+.badge-red{background:var(--red-bg);color:var(--red)}
+.badge-amber{background:var(--amber-bg);color:var(--amber)}
+.badge-blue{background:rgba(79,142,247,0.12);color:var(--accent)}
+.badge-teal{background:var(--teal-bg);color:var(--teal)}
+.badge-purple{background:var(--purple-bg);color:var(--purple)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group label{font-size:12px;font-weight:500;color:var(--text2)}
+.form-group input,.form-group select,.form-group textarea{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r-sm);padding:9px 12px;font-size:13px;color:var(--text);font-family:'DM Sans',sans-serif;transition:border-color 0.15s;outline:none;width:100%}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,142,247,0.1)}
+.form-group select option{background:var(--bg2)}
+.form-group.full{grid-column:1/-1}
+.form-divider{grid-column:1/-1;border:none;border-top:1px solid var(--border);margin:4px 0}
+.tds-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.tds-small-input{width:70px;padding:6px 8px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-size:13px;font-family:'DM Sans',sans-serif;outline:none}
+.tds-small-input:focus{border-color:var(--accent)}
+.form-hint{font-size:11px;color:var(--text3);margin-top:4px}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.modal-overlay.open{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:14px;width:min(640px,95vw);max-height:90vh;overflow-y:auto;padding:1.75rem;box-shadow:var(--shadow)}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem}
+.modal-title{font-family:'DM Serif Display',serif;font-size:1.2rem;color:var(--text)}
+.modal-close{background:none;border:none;color:var(--text2);cursor:pointer;font-size:20px;line-height:1;padding:4px}
+.modal-close:hover{color:var(--text)}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--border)}
+.alert{padding:11px 14px;border-radius:var(--r-sm);font-size:13px;margin-bottom:10px;display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+.alert-green{background:var(--green-bg);border:1px solid rgba(34,200,122,0.25);color:var(--green)}
+.alert-red{background:var(--red-bg);border:1px solid rgba(247,90,90,0.25);color:var(--red)}
+.alert-amber{background:var(--amber-bg);border:1px solid rgba(245,166,35,0.25);color:var(--amber)}
+.alert-blue{background:rgba(79,142,247,0.1);border:1px solid rgba(79,142,247,0.25);color:var(--accent)}
+.alert-purple{background:var(--purple-bg);border:1px solid rgba(167,139,250,0.25);color:var(--purple)}
+.fd-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.fd-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem;transition:border-color 0.2s,transform 0.2s;position:relative;overflow:hidden}
+.fd-card:hover{border-color:var(--border2);transform:translateY(-2px)}
+.fd-card-accent{position:absolute;top:0;left:0;right:0;height:3px}
+.fd-card-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.fd-bank{font-size:15px;font-weight:600;color:var(--text)}
+.fd-card-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--border);border:1px solid var(--border);border-radius:var(--r-sm);overflow:hidden;margin:12px 0}
+.fd-stat{background:var(--bg2);padding:10px 8px;text-align:center}
+.fd-stat-label{font-size:10px;color:var(--text3);margin-bottom:3px}
+.fd-stat-val{font-size:14px;font-weight:600}
+.fd-card-footer{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:var(--text3)}
+.fd-actions{display:flex;gap:6px;opacity:0;transition:opacity 0.2s}
+.fd-card:hover .fd-actions{opacity:1}
+.eom-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;padding:2px 7px;border-radius:20px;background:var(--purple-bg);color:var(--purple);border:1px solid rgba(167,139,250,0.2);margin-top:4px}
+.chart-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem;margin-bottom:1.25rem}
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.notif-list{position:fixed;top:1rem;right:1rem;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.notif{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:11px 16px;font-size:13px;box-shadow:var(--shadow);pointer-events:all;animation:slideIn 0.25s ease;display:flex;align-items:center;gap:10px;max-width:320px}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+.notif.fade-out{animation:slideOut 0.3s ease forwards}
+@keyframes slideOut{to{transform:translateX(120%);opacity:0}}
+.timeline{display:flex;flex-direction:column}
+.timeline-item{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--border)}
+.timeline-item:last-child{border-bottom:none}
+.timeline-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.timeline-content{flex:1;min-width:0}
+.timeline-title{font-size:13px;font-weight:500;color:var(--text)}
+.timeline-sub{font-size:12px;color:var(--text3);margin-top:2px}
+.settings-section{margin-bottom:1.75rem}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);gap:16px}
+.settings-row:last-child{border-bottom:none}
+.settings-label{font-size:13.5px;font-weight:500;color:var(--text)}
+.settings-sub{font-size:12px;color:var(--text3);margin-top:2px}
+.toggle{position:relative;width:40px;height:22px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0;position:absolute}
+.toggle-slider{position:absolute;inset:0;background:var(--border2);border-radius:11px;cursor:pointer;transition:0.2s}
+.toggle-slider::before{content:'';position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:0.2s}
+.toggle input:checked + .toggle-slider{background:var(--accent)}
+.toggle input:checked + .toggle-slider::before{transform:translateX(18px)}
+.mt-item{position:relative;padding:0 0 16px 20px}
+.mt-item::before{content:'';position:absolute;left:0;top:4px;width:12px;height:12px;border-radius:50%;border:2px solid var(--border);background:var(--bg2)}
+.mt-item.near::before{border-color:var(--amber);background:var(--amber-bg)}
+.mt-item.past::before{border-color:var(--red);background:var(--red-bg)}
+.mt-item.ok::before{border-color:var(--green);background:var(--green-bg)}
+.info-box{background:rgba(167,139,250,0.05);border:1px solid rgba(167,139,250,0.2);border-radius:var(--r-sm);padding:10px 14px;font-size:12px;color:var(--text2);margin-bottom:14px;line-height:1.7}
+@media(max-width:768px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .main{margin-left:0}
+  .form-grid{grid-template-columns:1fr}
+  .charts-grid{grid-template-columns:1fr}
+  .fd-cards{grid-template-columns:1fr}
+  .metrics-grid{grid-template-columns:repeat(2,1fr)}
+}
+.mobile-menu-btn{display:none;position:fixed;top:1rem;left:1rem;z-index:100;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;cursor:pointer}
+@media(max-width:768px){.mobile-menu-btn{display:flex;align-items:center;justify-content:center}}
+.text-green{color:var(--green)}.text-red{color:var(--red)}.text-amber{color:var(--amber)}.text-accent{color:var(--accent)}.text-teal{color:var(--teal)}.text-purple{color:var(--purple)}.text-muted{color:var(--text2)}.fw-600{font-weight:600}
+/* Bank Balance Widget */
+.balance-widget{background:linear-gradient(135deg,rgba(79,142,247,0.13) 0%,rgba(45,212,191,0.07) 100%);border:1px solid rgba(79,142,247,0.28);border-radius:var(--r);padding:1rem 1.35rem;margin-bottom:1.75rem;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.balance-left{display:flex;align-items:center;gap:14px}
+.balance-icon{width:42px;height:42px;border-radius:10px;background:rgba(79,142,247,0.15);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.balance-label{font-size:11.5px;color:var(--text2);margin-bottom:3px;font-weight:500;letter-spacing:0.03em}
+.balance-amount{font-family:'DM Serif Display',serif;font-size:1.65rem;color:var(--text);letter-spacing:-0.02em;cursor:pointer;display:inline-block;transition:color 0.15s}
+.balance-amount:hover{color:var(--accent)}
+.balance-input{background:var(--bg2);border:1px solid var(--accent);border-radius:var(--r-sm);padding:6px 10px;font-size:1.15rem;font-family:'DM Serif Display',serif;color:var(--text);width:180px;outline:none;box-shadow:0 0 0 3px rgba(79,142,247,0.1)}
+.balance-meta{font-size:11px;color:var(--text3);margin-top:3px}
+.balance-edit-hint{font-size:10.5px;color:var(--text3);margin-top:2px}
+.balance-right{display:flex;gap:24px;flex-wrap:wrap}
+.balance-stat{text-align:right}
+.balance-stat-val{font-size:0.95rem;font-weight:600;color:var(--text)}
+.balance-stat-lbl{font-size:10.5px;color:var(--text3);margin-top:1px}
+/* Monthly Cards */
+.monthly-view-toggle{display:flex;gap:0;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-sm);padding:3px}
+.mvt-btn{padding:5px 14px;border-radius:4px;font-size:12px;font-weight:500;color:var(--text2);cursor:pointer;border:none;background:none;font-family:'DM Sans',sans-serif;transition:all 0.15s}
+.mvt-btn.active{background:var(--surface2);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,0.3)}
+.month-cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.month-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.1rem 1.25rem;transition:border-color 0.2s,box-shadow 0.2s;position:relative;overflow:hidden}
+.month-card:hover{border-color:var(--border2);box-shadow:0 4px 16px rgba(0,0,0,0.25)}
+.month-card.is-current{border-color:rgba(79,142,247,0.45);box-shadow:0 0 0 1px rgba(79,142,247,0.15)}
+.month-card.is-past{opacity:0.85}
+.month-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.month-card-name{font-family:'DM Serif Display',serif;font-size:1.1rem;color:var(--text)}
+.month-now-tag{font-size:10px;color:var(--accent);background:rgba(79,142,247,0.1);border:1px solid rgba(79,142,247,0.2);padding:2px 8px;border-radius:20px;font-weight:600}
+.month-flow{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border:1px solid var(--border);border-radius:var(--r-sm);overflow:hidden;margin:10px 0}
+.month-flow-cell{background:var(--bg2);padding:8px 10px}
+.month-flow-label{font-size:9.5px;color:var(--text3);margin-bottom:3px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em}
+.month-flow-val{font-size:13.5px;font-weight:700}
+.month-bottom{display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border)}
+.pocket-pill{display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:20px;font-size:12px;font-weight:700}
+.pocket-pill.from-pocket{background:rgba(245,166,35,0.15);color:var(--amber);border:1px solid rgba(245,166,35,0.3)}
+.pocket-pill.surplus{background:rgba(34,200,122,0.12);color:var(--green);border:1px solid rgba(34,200,122,0.25)}
+.pocket-pill.balanced{background:rgba(79,142,247,0.1);color:var(--accent);border:1px solid rgba(79,142,247,0.2)}
+.coverage-bar-bg{height:4px;background:var(--bg3);border-radius:2px;margin-top:6px}
+.coverage-bar-fill{height:100%;border-radius:2px;transition:width 0.5s ease}
+.coverage-lbl{font-size:10px;color:var(--text3);margin-top:3px;text-align:right}
+.month-tds-row{font-size:11px;color:var(--text3);margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+.tds-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:10px;background:rgba(247,90,90,0.09);color:var(--red)}
+.saved-chip{background:rgba(167,139,250,0.12);color:var(--purple)}
+/* Monthly summary strip */
+.monthly-summary-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:1.25rem}
+.mss-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 14px}
+.mss-label{font-size:10px;color:var(--text3);margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em}
+.mss-val{font-size:1.1rem;font-weight:700;font-family:'DM Serif Display',serif}
+/* Monthly chart row */
+.monthly-chart-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:1.25rem}
+@media(max-width:900px){.monthly-chart-row{grid-template-columns:1fr}}
+@media(max-width:768px){.month-cards-grid{grid-template-columns:1fr}}
+
+/* ── Statement Reconciliation ── */
+.recon-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:1.5rem}
+.recon-metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.1rem;position:relative;overflow:hidden}
+.recon-metric-accent{position:absolute;top:0;left:0;right:0;height:3px}
+.recon-metric-label{font-size:10.5px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px}
+.recon-metric-val{font-family:'DM Serif Display',serif;font-size:1.45rem;letter-spacing:-0.02em}
+.recon-metric-sub{font-size:11px;color:var(--text3);margin-top:4px}
+.recon-status{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.recon-matched{background:rgba(34,200,122,0.12);color:var(--green);border:1px solid rgba(34,200,122,0.25)}
+.recon-over{background:rgba(79,142,247,0.12);color:var(--accent);border:1px solid rgba(79,142,247,0.25)}
+.recon-under{background:rgba(247,90,90,0.12);color:var(--red);border:1px solid rgba(247,90,90,0.25)}
+.recon-pending{background:rgba(245,166,35,0.12);color:var(--amber);border:1px solid rgba(245,166,35,0.25)}
+.recon-entry-row{display:grid;grid-template-columns:auto 1fr 1fr 1fr 1fr 1fr auto;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border);font-size:13px;transition:background 0.1s}
+.recon-entry-row:hover{background:rgba(255,255,255,0.02)}
+.recon-entry-row.is-new{background:rgba(79,142,247,0.04)}
+.recon-entry-row-header{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);padding:8px 14px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.recon-diff-pos{color:var(--accent);font-weight:600}
+.recon-diff-neg{color:var(--red);font-weight:600}
+.recon-diff-zero{color:var(--green);font-weight:600}
+.add-entry-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem;margin-bottom:1.5rem}
+.add-entry-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr 1fr auto;gap:10px;align-items:end}
+.add-entry-grid .form-group{margin:0}
+.recon-chart-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:1.25rem}
+.bank-recon-table{display:grid;gap:8px}
+.bank-recon-row{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 14px;display:grid;grid-template-columns:1fr auto auto auto auto;gap:12px;align-items:center;font-size:13px}
+.accuracy-ring{display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;font-family:'DM Serif Display',serif;font-size:1rem;font-weight:700;border:3px solid}
+.filter-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem;align-items:center}
+.filter-chip{padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--bg2);color:var(--text2);transition:all 0.15s}
+.filter-chip.active{background:rgba(79,142,247,0.12);color:var(--accent);border-color:rgba(79,142,247,0.3)}
+.recon-empty{text-align:center;padding:3rem 1rem;color:var(--text3)}
+.recon-empty-icon{font-size:2.5rem;margin-bottom:12px;opacity:0.5}
+.section-divider{display:flex;align-items:center;gap:12px;margin:1.5rem 0 1rem;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:var(--text3)}
+.section-divider::before,.section-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+@media(max-width:900px){.add-entry-grid{grid-template-columns:1fr 1fr}.recon-chart-row{grid-template-columns:1fr}}
+@media(max-width:768px){.recon-entry-row{grid-template-columns:1fr 1fr;gap:4px}.add-entry-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<button class="mobile-menu-btn" onclick="toggleSidebar()">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+</button>
+<div class="notif-list" id="notifList"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="logo">
+    <div class="logo-title">FD Tracker</div>
+    <div class="logo-sub">Rent · Balance · Returns</div>
+  </div>
+  <nav>
+    <div class="nav-label">Overview</div>
+    <button class="nav-item active" onclick="showPage('dashboard')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Dashboard
+    </button>
+    <div class="nav-label">FDs</div>
+    <button class="nav-item" onclick="showPage('my-fds')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>My FDs
+    </button>
+    <button class="nav-item" onclick="showPage('add-fd')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Add FD
+    </button>
+    <div class="nav-label">Analysis</div>
+    <button class="nav-item" onclick="showPage('monthly')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Monthly View
+    </button>
+    <button class="nav-item" onclick="showPage('analytics')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Analytics
+    </button>
+    <button class="nav-item" onclick="showPage('maturity')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Maturity
+    </button>
+    <button class="nav-item" onclick="showPage('statement')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>Statement
+    </button>
+    <div class="nav-label">Data</div>
+    <button class="nav-item" onclick="showPage('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings
+    </button>
+  </nav>
+  <div class="sidebar-bottom">
+    <div style="font-size:11px;color:var(--text3)">FD Tracker v4.0 · Local storage</div>
+  </div>
+</aside>
+
+<main class="main">
+
+<!-- DASHBOARD -->
+<div id="page-dashboard" class="page active">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Dashboard</div>
+      <div class="page-subtitle" id="dashSubtitle">Overview of your FD portfolio</div>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-sm" onclick="showPage('add-fd')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add FD</button>
+      <button class="btn btn-sm" onclick="exportData()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export</button>
+    </div>
+  </div>
+  <!-- Bank Balance Widget -->
+  <div class="balance-widget" id="balanceWidget">
+    <div class="balance-left">
+      <div class="balance-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4f8ef7" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+      </div>
+      <div>
+        <div class="balance-label">💰 Bank Balance (right now)</div>
+        <div id="balanceDisplay">
+          <span class="balance-amount" id="balanceAmt" onclick="startEditBalance()" title="Click to edit">₹0</span>
+          <div class="balance-edit-hint" id="balanceEditHint">Click to update your current balance</div>
+        </div>
+        <div id="balanceEditMode" style="display:none">
+          <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+            <span style="color:var(--text2);font-size:1.1rem">₹</span>
+            <input type="number" class="balance-input" id="balanceInput" placeholder="e.g. 250000" onkeydown="if(event.key==='Enter')saveBalance();if(event.key==='Escape')cancelEditBalance()" />
+            <button class="btn btn-sm btn-primary" onclick="saveBalance()">Save</button>
+            <button class="btn btn-sm" onclick="cancelEditBalance()">Cancel</button>
+          </div>
+        </div>
+        <div class="balance-meta" id="balanceMeta"></div>
+      </div>
+    </div>
+    <div class="balance-right" id="balanceStats"></div>
+  </div>
+  <div class="metrics-grid" id="dashMetrics"></div>
+  <div id="dashAlerts"></div>
+  <div class="charts-grid">
+    <div class="chart-box"><div class="card-title">Monthly cashflow (12 months)</div><div style="position:relative;height:200px"><canvas id="chartCashflow"></canvas></div></div>
+    <div class="chart-box"><div class="card-title">Portfolio allocation</div><div style="position:relative;height:200px"><canvas id="chartAlloc"></canvas></div></div>
+  </div>
+  <div class="card"><div class="card-title">Recent activity</div><div id="recentActivity"></div></div>
+</div>
+
+<!-- MY FDs -->
+<div id="page-my-fds" class="page">
+  <div class="page-header">
+    <div>
+      <div class="page-title">My Fixed Deposits</div>
+      <div class="page-subtitle" id="fdCountLabel">Loading...</div>
+    </div>
+    <div class="btn-group">
+      <select id="fdFilter" class="btn btn-sm" style="cursor:pointer" onchange="renderFDCards()">
+        <option value="all">All FDs</option><option value="active">Active</option>
+        <option value="maturing">Maturing soon</option><option value="matured">Matured</option>
+      </select>
+      <select id="fdSort" class="btn btn-sm" style="cursor:pointer" onchange="renderFDCards()">
+        <option value="bank">Sort: Bank</option><option value="principal">Sort: Principal</option>
+        <option value="rate">Sort: Rate</option><option value="maturity">Sort: Maturity</option>
+      </select>
+      <button class="btn btn-sm btn-primary" onclick="showPage('add-fd')">+ Add FD</button>
+    </div>
+  </div>
+  <div class="info-box">
+    <span style="color:var(--purple);font-weight:600">🏛 Shriram Finance:</span> Interest is paid on the <strong>last day of each calendar month</strong>, regardless of FD start date — unlike banks that pay on the deposit anniversary date. All calculations below reflect this correctly.
+  </div>
+  <div id="fdCards" class="fd-cards"></div>
+</div>
+
+<!-- ADD FD -->
+<div id="page-add-fd" class="page">
+  <div class="page-header">
+    <div><div class="page-title" id="addFdTitle">Add Fixed Deposit</div><div class="page-subtitle">Fill in your FD details below</div></div>
+  </div>
+  <div class="card" style="max-width:660px">
+    <div class="form-grid">
+      <div class="form-group full">
+        <label>Bank / Institution name *</label>
+        <input id="f_bank" type="text" placeholder="e.g. Kotak, Shriram Finance..." oninput="onBankInput()" />
+      </div>
+      <div class="form-group"><label>Holder name</label><input id="f_holder" type="text" placeholder="e.g. NITIN MISHRA" /></div>
+      <div class="form-group"><label>Account number (optional)</label><input id="f_accno" type="text" placeholder="Last 4 digits" /></div>
+      <div class="form-group">
+        <label>FD type</label>
+        <select id="f_type"><option value="Regular">Regular FD</option><option value="Senior Citizen">Senior Citizen FD</option><option value="Tax Saving">Tax Saving FD (5yr)</option><option value="Corporate">Corporate FD</option></select>
+      </div>
+      <hr class="form-divider" />
+      <div class="form-group"><label>Principal amount (&#8377;) *</label><input id="f_principal" type="number" placeholder="100000" min="1000" /></div>
+      <div class="form-group"><label>Annual interest rate (%) *</label><input id="f_rate" type="number" placeholder="7.25" step="0.01" min="0" /></div>
+      <div class="form-group"><label>Start date *</label><input id="f_start" type="date" /></div>
+      <div class="form-group"><label>Maturity date *</label><input id="f_maturity" type="date" /></div>
+      <div class="form-group"><label>Payout frequency</label>
+        <select id="f_payout"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="half-yearly">Half-yearly</option><option value="annual">Annual</option><option value="maturity">At maturity</option></select>
+      </div>
+      <div class="form-group">
+        <label>Payout style</label>
+        <select id="f_payoutStyle" onchange="updatePayoutHint()">
+          <option value="dateToDate">Date-to-date (banks)</option>
+          <option value="endOfMonth">End of month (Shriram Finance)</option>
+        </select>
+        <div class="form-hint" id="payoutHint">Interest credited on the same date each month.</div>
+      </div>
+      <hr class="form-divider" />
+      <div class="form-group full">
+        <label>TDS Settings</label>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <select id="f_tdsMode" onchange="updateTDSUI()" style="flex:0 0 auto;min-width:190px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px 10px;font-size:13px;color:var(--text);outline:none">
+            <option value="none">No TDS (15H / 15G filed)</option>
+            <option value="pct" selected>TDS at rate below</option>
+          </select>
+          <div id="tdsRateGroup" style="display:flex;align-items:center;gap:6px">
+            <input type="number" id="f_tdsRate" class="tds-small-input" value="10" min="0" max="30" step="0.1" placeholder="10" />
+            <span style="color:var(--text2);font-size:13px">%</span>
+          </div>
+        </div>
+        <div class="tds-row">
+          <span style="font-size:12px;color:var(--text2)">TDS-free first</span>
+          <input type="number" id="f_tdsExempt" class="tds-small-input" value="2" min="0" max="60" placeholder="2" style="width:60px" />
+          <span style="font-size:12px;color:var(--text2)">months (no TDS deducted initially)</span>
+        </div>
+        <div class="form-hint">Default: 10% TDS, exempt for first 2 months. Change freely per FD.</div>
+      </div>
+      <div class="form-group full"><label>Notes (optional)</label><textarea id="f_notes" rows="2" placeholder="Any additional notes..."></textarea></div>
+    </div>
+    <div id="addFdError" class="alert alert-red" style="margin-top:1rem;display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--border)">
+      <button class="btn" onclick="cancelEdit()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveFD()" id="saveFdBtn">Save FD</button>
+    </div>
+  </div>
+</div>
+
+<!-- MONTHLY VIEW -->
+<div id="page-monthly" class="page">
+  <div class="page-header">
+    <div><div class="page-title">Monthly Breakdown</div><div class="page-subtitle">Every month — how much came in, how much rent was, how much from your pocket</div></div>
+    <div class="btn-group">
+      <select id="monthRange" class="btn btn-sm" style="cursor:pointer" onchange="renderMonthly()">
+        <option value="6">6 months</option><option value="12" selected>12 months</option><option value="24">24 months</option><option value="36">3 years</option>
+      </select>
+      <div class="monthly-view-toggle">
+        <button class="mvt-btn active" id="mvt-cards" onclick="setMonthlyView('cards')">Cards</button>
+        <button class="mvt-btn" id="mvt-table" onclick="setMonthlyView('table')">Table</button>
+      </div>
+      <button class="btn btn-sm" onclick="exportMonthlyCSV()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>CSV</button>
+    </div>
+  </div>
+
+  <!-- Summary strip -->
+  <div class="monthly-summary-strip" id="monthlySummaryStrip"></div>
+
+  <!-- Charts row -->
+  <div class="monthly-chart-row">
+    <div class="chart-box"><div class="card-title">Net received vs rent (monthly)</div><div style="position:relative;height:200px"><canvas id="chartMonthlyMain"></canvas></div></div>
+    <div class="chart-box"><div class="card-title">From pocket each month</div><div style="position:relative;height:200px"><canvas id="chartMonthlyPocket"></canvas></div></div>
+  </div>
+
+  <!-- Cards view -->
+  <div id="monthCardsView">
+    <div class="month-cards-grid" id="monthCardsGrid"></div>
+  </div>
+
+  <!-- Table view (hidden by default) -->
+  <div id="monthTableView" style="display:none">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Month</th><th>Paying/Active</th><th>Gross Interest</th><th>TDS Saved</th><th>TDS Deducted</th><th>Net Received</th><th>Rent</th><th>From Pocket</th><th>Coverage</th><th>Surplus</th></tr></thead>
+        <tbody id="monthlyTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ANALYTICS -->
+<div id="page-analytics" class="page">
+  <div class="page-header"><div class="page-title">Analytics</div></div>
+  <div id="analyticsAlerts" style="margin-bottom:14px"></div>
+  <div class="charts-grid">
+    <div class="chart-box"><div class="card-title">Interest vs pocket (12 months)</div><div style="position:relative;height:240px"><canvas id="chartStacked"></canvas></div></div>
+    <div class="chart-box"><div class="card-title">Avg rate by institution (%)</div><div style="position:relative;height:240px"><canvas id="chartRates"></canvas></div></div>
+  </div>
+  <div class="charts-grid">
+    <div class="chart-box"><div class="card-title">Net income projection (24 months)</div><div style="position:relative;height:200px"><canvas id="chartProjection"></canvas></div></div>
+    <div class="chart-box"><div class="card-title">TDS impact by institution (avg &#8377;/mo)</div><div style="position:relative;height:200px"><canvas id="chartTDS"></canvas></div></div>
+  </div>
+  <div class="card" id="analyticsTable"></div>
+</div>
+
+<!-- MATURITY -->
+<div id="page-maturity" class="page">
+  <div class="page-header"><div><div class="page-title">Maturity Timeline</div><div class="page-subtitle">Track when your FDs mature and plan renewals</div></div></div>
+  <div class="metrics-grid" id="maturityMetrics"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+    <div class="card"><div class="card-title">Upcoming maturities</div><div id="maturityList"></div></div>
+    <div class="card"><div class="card-title">Reinvestment planner</div><div id="reinvestPlanner"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="card-title">Maturity calendar</div>
+    <div style="position:relative;height:180px;margin-top:8px"><canvas id="chartMaturity"></canvas></div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div id="page-settings" class="page">
+  <div class="page-header"><div class="page-title">Settings</div></div>
+  <div style="max-width:580px">
+    <div class="card settings-section">
+      <div class="card-title">General</div>
+      <div class="settings-row">
+        <div><div class="settings-label">Monthly rent target</div><div class="settings-sub">Rent you pay each month</div></div>
+        <div style="display:flex;align-items:center;gap:8px"><span style="color:var(--text2)">&#8377;</span><input type="number" id="s_rent" value="14000" style="width:100px;text-align:right;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;color:var(--text);outline:none" onchange="saveSetting('rent',this.value);recalcAll()" /></div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-label">Income goal (annual)</div><div class="settings-sub">Target FD interest income per year</div></div>
+        <div style="display:flex;align-items:center;gap:8px"><span style="color:var(--text2)">&#8377;</span><input type="number" id="s_goal" value="200000" style="width:110px;text-align:right;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;color:var(--text);outline:none" onchange="saveSetting('goal',this.value);recalcAll()" /></div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-label">TDS threshold alert</div><div class="settings-sub">Alert when bank interest crosses &#8377;40,000/yr</div></div>
+        <label class="toggle"><input type="checkbox" id="s_tdsAlert" checked onchange="saveSetting('tdsAlert',this.checked)"><span class="toggle-slider"></span></label>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-label">Maturity alerts (30 days)</div><div class="settings-sub">Alert for FDs maturing within 30 days</div></div>
+        <label class="toggle"><input type="checkbox" id="s_matAlert" checked onchange="saveSetting('matAlert',this.checked)"><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+    <div class="card settings-section">
+      <div class="card-title">Data management</div>
+      <div class="settings-row"><div><div class="settings-label">Export all data</div><div class="settings-sub">Download JSON backup</div></div><button class="btn btn-sm btn-success" onclick="exportData()">Export JSON</button></div>
+      <div class="settings-row"><div><div class="settings-label">Import data</div><div class="settings-sub">Restore from JSON backup</div></div><button class="btn btn-sm" onclick="document.getElementById('importFile').click()">Import JSON</button></div>
+      <div class="settings-row"><div><div class="settings-label">Export monthly CSV</div><div class="settings-sub">12-month breakdown spreadsheet</div></div><button class="btn btn-sm" onclick="exportMonthlyCSV()">Export CSV</button></div>
+      <div class="settings-row"><div><div class="settings-label">Reset to statement FDs</div><div class="settings-sub">Reload your 11 FDs from 31-May-2026 statement</div></div><button class="btn btn-sm btn-primary" onclick="resetToDefaults()">Reset</button></div>
+      <div class="settings-row"><div><div class="settings-label">Clear all data</div><div class="settings-sub" style="color:var(--red)">Delete all FDs and settings permanently</div></div><button class="btn btn-sm btn-danger" onclick="clearData()">Clear Data</button></div>
+    </div>
+    <div class="card">
+      <div class="card-title">About</div>
+      <div style="font-size:13px;color:var(--text2);line-height:1.8">
+        <div>FD Tracker v4.0 &mdash; fully client-side, no server needed.</div>
+        <div style="color:var(--purple);margin-top:6px">&#10022; Shriram Finance: end-of-month interest model correctly applied</div>
+        <div style="color:var(--teal)">&#10022; Per-FD editable TDS rate + TDS-exempt first N months</div>
+        <div style="color:var(--accent)">&#10022; Pre-loaded with your FDs from 31-May-2026 statement</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATEMENT RECONCILIATION -->
+<div id="page-statement" class="page">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Statement Reconciliation</div>
+      <div class="page-subtitle">Log actual interest from your bank statement and compare with tracker calculations</div>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-sm" onclick="exportReconCSV()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export CSV
+      </button>
+    </div>
+  </div>
+
+  <!-- Summary metrics -->
+  <div class="recon-grid" id="reconMetrics"></div>
+
+  <!-- Charts -->
+  <div class="recon-chart-row">
+    <div class="chart-box"><div class="card-title">Actual vs Calculated — Interest (₹)</div><div style="position:relative;height:220px"><canvas id="chartReconInterest"></canvas></div></div>
+    <div class="chart-box"><div class="card-title">Variance by Month (₹ difference)</div><div style="position:relative;height:220px"><canvas id="chartReconVariance"></canvas></div></div>
+  </div>
+
+  <!-- Add Entry Panel -->
+  <div class="section-divider">Log New Entry</div>
+  <div class="add-entry-panel">
+    <div style="font-size:13px;font-weight:500;color:var(--text);margin-bottom:12px">📄 Enter values from your bank statement</div>
+    <div class="add-entry-grid">
+      <div class="form-group">
+        <label>Month & Year</label>
+        <input type="month" id="re_month" />
+      </div>
+      <div class="form-group">
+        <label>Bank / FD</label>
+        <select id="re_fd">
+          <option value="__all__">All FDs (combined)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Actual Gross (₹)</label>
+        <input type="number" id="re_gross" placeholder="e.g. 14500" step="0.01" />
+      </div>
+      <div class="form-group">
+        <label>Actual TDS (₹)</label>
+        <input type="number" id="re_tds" placeholder="e.g. 1450" step="0.01" />
+      </div>
+      <div class="form-group">
+        <label>Notes (optional)</label>
+        <input type="text" id="re_notes" placeholder="e.g. statement date 31 May" />
+      </div>
+      <div class="form-group">
+        <label>&nbsp;</label>
+        <button class="btn btn-primary" onclick="addReconEntry()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Log Entry
+        </button>
+      </div>
+    </div>
+    <div id="reconEntryError" class="alert alert-red" style="display:none;margin-top:10px"></div>
+  </div>
+
+  <!-- Filter bar -->
+  <div class="filter-bar">
+    <span style="font-size:12px;color:var(--text3);font-weight:500">Filter:</span>
+    <button class="filter-chip active" onclick="setReconFilter('all',this)">All</button>
+    <button class="filter-chip" onclick="setReconFilter('matched',this)">✅ Matched</button>
+    <button class="filter-chip" onclick="setReconFilter('over',this)">🔵 Over-credited</button>
+    <button class="filter-chip" onclick="setReconFilter('under',this)">🔴 Under-credited</button>
+    <button class="filter-chip" onclick="setReconFilter('unresolved',this)">⚠ Unresolved</button>
+    <div style="margin-left:auto">
+      <select class="btn btn-sm" id="reconSortSel" onchange="renderStatement()" style="cursor:pointer">
+        <option value="date-desc">Newest first</option>
+        <option value="date-asc">Oldest first</option>
+        <option value="variance">By variance</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Entries table -->
+  <div class="card" style="padding:0;overflow:hidden">
+    <div class="recon-entry-row recon-entry-row-header" style="grid-template-columns:auto 1fr 1fr 1fr 1fr 1fr auto">
+      <div>FD / Bank</div>
+      <div>Month</div>
+      <div>Actual Gross</div>
+      <div>Calc. Gross</div>
+      <div>Actual TDS</div>
+      <div>Calc. TDS</div>
+      <div>Status</div>
+    </div>
+    <div id="reconEntriesList"></div>
+  </div>
+
+  <!-- Bank-wise summary -->
+  <div class="section-divider" style="margin-top:1.5rem">Bank-wise Accuracy</div>
+  <div class="bank-recon-table" id="bankReconTable"></div>
+</div>
+
+</main>
+
+<!-- Modals -->
+<div class="modal-overlay" id="delModal">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header"><div class="modal-title">Delete FD?</div><button class="modal-close" onclick="closeModal()">&times;</button></div>
+    <p style="font-size:14px;color:var(--text2);line-height:1.6">Are you sure? This cannot be undone.</p>
+    <div class="modal-footer"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-danger" id="confirmDelBtn">Delete</button></div>
+  </div>
+</div>
+
+<input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+
+<script>
+const DEFAULT_FDS=[
+  {id:1,bank:'Kotak Mahindra Bank',holder:'NITIN MISHRA',accno:'',type:'Regular',principal:100000,rate:6.22,start:'2026-03-15',maturity:'2027-03-15',payout:'monthly',payoutStyle:'dateToDate',tdsMode:'pct',tdsRate:10,tdsExempt:2,notes:'',color:'#22c87a',created:Date.now()},
+  {id:2,bank:'Kotak Mahindra Bank',holder:'NITIN MISHRA',accno:'',type:'Regular',principal:250000,rate:6.32,start:'2026-04-11',maturity:'2027-08-11',payout:'monthly',payoutStyle:'dateToDate',tdsMode:'pct',tdsRate:10,tdsExempt:2,notes:'',color:'#22c87a',created:Date.now()},
+  {id:3,bank:'Kotak Mahindra Bank',holder:'NITIN MISHRA',accno:'',type:'Regular',principal:250000,rate:6.22,start:'2026-05-12',maturity:'2027-05-12',payout:'monthly',payoutStyle:'dateToDate',tdsMode:'pct',tdsRate:10,tdsExempt:2,notes:'',color:'#22c87a',created:Date.now()},
+  {id:4,bank:'Shriram Finance',holder:'',accno:'',type:'Corporate',principal:200000,rate:7.25,start:'2026-02-28',maturity:'2027-05-28',payout:'monthly',payoutStyle:'endOfMonth',tdsMode:'pct',tdsRate:10,tdsExempt:2,notes:'Interest paid last day of month',color:'#a78bfa',created:Date.now()},
+  {id:5,bank:'Shriram Finance',holder:'',accno:'',type:'Corporate',principal:100000,rate:7.25,start:'2026-02-28',maturity:'2027-05-28',payout:'monthly',payoutStyle:'endOfMonth',tdsMode:'pct',tdsRate:10,tdsExempt:2,notes:'Interest paid last day of month',color:'#a78bfa',created:Date.now()},
+  {id:6,bank:'Shriram Finance',holder:'',accno:'',type:'Corporate',principal:100000,rate:7.25,start:'2026-03-03',maturity:'2027-06-03',payout:'monthly',payoutStyle:'endOfMonth',tdsMode:'pct',tdsRate:10,tdsExempt:2,notes:'Interest paid last day of month',color:'#a78bfa',created:Date.now()},
+  {id:7,bank:'Shriram Finance',holder:'',accno:'',type:'Corporate',principal:100000,rate:7.25,start:'2026-03-05',maturity:'2027-06-05',payout:'monthly',payoutStyle:'endOfMonth',tdsMode:'pct',tdsRate:10,tdsExempt:2,notes:'Interest paid last day of month',color:'#a78bfa',created:Date.now()},
+  {id:8,bank:'Kotak Mahindra Bank',holder:'',accno:'',type:'Regular',principal:550000,rate:6.47,start:'2026-02-21',maturity:'2027-03-21',payout:'monthly',payoutStyle:'dateToDate',tdsMode:'pct',tdsRate:10,tdsExempt:2,notes:'',color:'#4f8ef7',created:Date.now()},
+  {id:9,bank:'Kotak Mahindra Bank',holder:'',accno:'',type:'Regular',principal:500000,rate:6.47,start:'2026-02-21',maturity:'2027-03-21',payout:'monthly',payoutStyle:'dateToDate',tdsMode:'pct',tdsRate:10,tdsExempt:2,notes:'',color:'#4f8ef7',created:Date.now()},
+  {id:10,bank:'Kotak Mahindra Bank',holder:'',accno:'',type:'Regular',principal:50000,rate:6.47,start:'2026-03-01',maturity:'2027-04-01',payout:'monthly',payoutStyle:'dateToDate',tdsMode:'pct',tdsRate:10,tdsExempt:2,notes:'',color:'#4f8ef7',created:Date.now()},
+  {id:11,bank:'Kotak Mahindra Bank',holder:'',accno:'',type:'Regular',principal:200000,rate:6.47,start:'2026-03-06',maturity:'2027-04-06',payout:'monthly',payoutStyle:'dateToDate',tdsMode:'pct',tdsRate:10,tdsExempt:2,notes:'',color:'#4f8ef7',created:Date.now()},
+];
+const PALETTE=['#4f8ef7','#22c87a','#f5a623','#f75a5a','#2dd4bf','#a78bfa','#fb923c','#38bdf8','#e879f9','#86efac'];
+const LS='fdtracker_v3';
+let state=loadState(),editingId=null,charts={},monthlyViewMode='cards';
+
+function loadState(){
+  try{const r=localStorage.getItem(LS);if(r){const s=JSON.parse(r);if(!s.bankBalance)s.bankBalance={amount:0,updatedAt:null};if(!s.reconEntries)s.reconEntries=[];return s;}}catch(e){}
+  return{fds:DEFAULT_FDS.map(f=>({...f})),settings:{rent:14000,goal:200000,tdsAlert:true,matAlert:true},bankBalance:{amount:0,updatedAt:null},reconEntries:[],nextId:20,activity:[{msg:'Loaded 11 FDs from statement 31-May-2026',ts:Date.now()}]};
+}
+function save(){localStorage.setItem(LS,JSON.stringify(state));}
+function saveSetting(k,v){if(typeof v==='string'&&!isNaN(v))v=parseFloat(v);state.settings[k]=v;save();}
+function log(msg){state.activity.unshift({msg,ts:Date.now()});state.activity=state.activity.slice(0,20);save();}
+
+/* ── Bank Balance ── */
+function startEditBalance(){
+  document.getElementById('balanceDisplay').style.display='none';
+  document.getElementById('balanceEditMode').style.display='block';
+  const inp=document.getElementById('balanceInput');
+  inp.value=state.bankBalance.amount||'';
+  inp.focus();inp.select();
+}
+function cancelEditBalance(){
+  document.getElementById('balanceDisplay').style.display='block';
+  document.getElementById('balanceEditMode').style.display='none';
+}
+function saveBalance(){
+  const v=parseFloat(document.getElementById('balanceInput').value)||0;
+  state.bankBalance={amount:v,updatedAt:Date.now()};
+  save();cancelEditBalance();renderBalanceWidget();
+  notify('💰 Bank balance updated','green');
+}
+function renderBalanceWidget(){
+  const bal=state.bankBalance||{amount:0,updatedAt:null};
+  const amt=bal.amount||0;
+  document.getElementById('balanceAmt').innerHTML='&#8377;'+Math.round(amt).toLocaleString('en-IN');
+  const meta=document.getElementById('balanceMeta');
+  if(bal.updatedAt){const d=new Date(bal.updatedAt);meta.textContent='Last updated: '+d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});}
+  else{meta.textContent='Click amount above to set your current bank balance';}
+  const rent=state.settings.rent;
+  const now=new Date(),yr=now.getFullYear(),mo=now.getMonth();
+  let netThisMonth=0;
+  state.fds.forEach(f=>{if(!isActiveIn(f,yr,mo)||!payoutIn(f,yr,mo))return;netThisMonth+=grossPM(f)-tdsFor(f,yr,mo);});
+  const monthsRunway=rent>0?Math.floor(amt/rent):0;
+  const totalP=state.fds.reduce((a,f)=>a+f.principal,0);
+  document.getElementById('balanceStats').innerHTML=`
+    <div class="balance-stat"><div class="balance-stat-val" style="color:var(--amber)">&#8377;${Math.round(rent).toLocaleString('en-IN')}</div><div class="balance-stat-lbl">Monthly Rent</div></div>
+    <div class="balance-stat"><div class="balance-stat-val" style="color:var(--teal)">&#8377;${Math.round(netThisMonth).toLocaleString('en-IN')}</div><div class="balance-stat-lbl">FD Income / mo</div></div>
+    <div class="balance-stat"><div class="balance-stat-val" style="color:${amt>totalP*0.1?'var(--green)':'var(--amber)'}">${monthsRunway} mo</div><div class="balance-stat-lbl">Balance Runway</div></div>
+  `;
+}
+
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const idx={'dashboard':0,'my-fds':1,'add-fd':2,'monthly':3,'analytics':4,'maturity':5,'statement':6,'settings':7};
+  const items=document.querySelectorAll('.nav-item');
+  if(idx[id]!==undefined&&items[idx[id]])items[idx[id]].classList.add('active');
+  if(id==='dashboard')renderDashboard();
+  if(id==='my-fds')renderCards();
+  if(id==='add-fd'&&!editingId)clearForm();
+  if(id==='monthly')renderMonthly();
+  if(id==='analytics')renderAnalytics();
+  if(id==='maturity')renderMaturity();
+  if(id==='statement')renderStatement();
+  if(id==='settings')loadSettings();
+  if(window.innerWidth<768)document.getElementById('sidebar').classList.remove('open');
+}
+function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');}
+
+const fmt=n=>'&#8377;'+Math.round(n).toLocaleString('en-IN');
+const pct=(a,b)=>b?Math.min(Math.round(a/b*100),999):0;
+const daysBetween=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+const daysLeft=fd=>daysBetween(new Date(),fd.maturity);
+const isEOM=fd=>fd.payoutStyle==='endOfMonth';
+
+function fdStatus(fd){const d=daysLeft(fd);if(d<0)return{l:'Matured',c:'badge-red'};if(d<=30)return{l:d+'d left',c:'badge-amber'};if(d<=90)return{l:d+'d left',c:'badge-teal'};return{l:'Active',c:'badge-green'};}
+function grossPM(fd){return(fd.principal*fd.rate/100)/12;}
+function monthsFromStart(fd,yr,mo){const s=new Date(fd.start);return(yr-s.getFullYear())*12+(mo-s.getMonth());}
+function tdsRateFor(fd,yr,mo){if(!fd||fd.tdsMode==='none')return 0;const e=fd.tdsExempt||0;if(monthsFromStart(fd,yr,mo)<e)return 0;return(fd.tdsRate||10)/100;}
+function tdsFor(fd,yr,mo){return grossPM(fd)*tdsRateFor(fd,yr,mo);}
+function isActiveIn(fd,yr,mo){const s=new Date(fd.start),m=new Date(fd.maturity),d=new Date(yr,mo,1),e=new Date(yr,mo+1,0);return s<=e&&m>d;}
+function payoutIn(fd,yr,mo){
+  if(!isActiveIn(fd,yr,mo))return false;
+  if(fd.payout!=='monthly'){
+    if(fd.payout==='quarterly')return mo%3===2;
+    if(fd.payout==='half-yearly')return mo%6===5;
+    if(fd.payout==='annual')return mo===new Date(fd.start).getMonth();
+    return false;
+  }
+  if(isEOM(fd)){const s=new Date(fd.start),last=new Date(yr,mo+1,0);return last>=s;}
+  return true;
+}
+
+function getMonthlyData(n){
+  const rent=state.settings.rent,now=new Date(),data=[];
+  for(let i=0;i<n;i++){
+    const d=new Date(now.getFullYear(),now.getMonth()-Math.floor(n/2)+i+1,1),yr=d.getFullYear(),mo=d.getMonth();
+    let gross=0,tds=0,savedTDS=0,active=0,paying=0;
+    state.fds.forEach(fd=>{
+      if(!isActiveIn(fd,yr,mo))return;
+      active++;
+      if(payoutIn(fd,yr,mo)){
+        const g=grossPM(fd),t=tdsFor(fd,yr,mo),rate=tdsRateFor(fd,yr,mo);
+        gross+=g;tds+=t;paying++;
+        if(rate===0&&fd.tdsMode!=='none')savedTDS+=g*(fd.tdsRate||10)/100;
+      }
+    });
+    const net=gross-tds,pocket=Math.max(0,rent-net),surplus=Math.max(0,net-rent);
+    data.push({label:d.toLocaleDateString('en-IN',{month:'short',year:'2-digit'}),yr,mo,gross,tds,savedTDS,net,pocket,surplus,rent,active,paying,coverage:pct(net,rent)});
+  }
+  return data;
+}
+
+function dc(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+function notify(msg,type='blue'){
+  const cols={green:'var(--green)',red:'var(--red)',amber:'var(--amber)',blue:'var(--accent)',purple:'var(--purple)'};
+  const el=document.createElement('div');el.className='notif';
+  el.style.borderLeft='3px solid '+(cols[type]||cols.blue);el.innerHTML=msg;
+  document.getElementById('notifList').appendChild(el);
+  setTimeout(()=>{el.classList.add('fade-out');setTimeout(()=>el.remove(),300);},3200);
+}
+
+function renderDashboard(){
+  renderBalanceWidget();
+  const rent=state.settings.rent,now=new Date(),yr=now.getFullYear(),mo=now.getMonth();
+  const totalP=state.fds.reduce((a,f)=>a+f.principal,0);
+  let totG=0,totT=0,totSaved=0;
+  state.fds.forEach(f=>{
+    if(!isActiveIn(f,yr,mo)||!payoutIn(f,yr,mo))return;
+    const g=grossPM(f),t=tdsFor(f,yr,mo),rate=tdsRateFor(f,yr,mo);
+    totG+=g;totT+=t;
+    if(rate===0&&f.tdsMode!=='none')totSaved+=g*(f.tdsRate||10)/100;
+  });
+  const totNet=totG-totT,pocket=Math.max(0,rent-totNet),cov=pct(totNet,rent);
+  const annNet=state.fds.reduce((a,f)=>a+grossPM(f)*(1-(f.tdsMode==='none'?0:(f.tdsRate||10)/100)),0)*12;
+  const goal=state.settings.goal;
+  const shriramFDs=state.fds.filter(f=>isEOM(f));
+  document.getElementById('dashSubtitle').textContent=state.fds.length+' fixed deposits \xb7 '+now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  document.getElementById('dashMetrics').innerHTML=`
+    <div class="metric"><div class="metric-accent" style="background:var(--accent)"></div><div class="metric-label">Total Principal</div><div class="metric-value text-accent">${fmt(totalP)}</div><div class="metric-sub">${state.fds.length} FDs</div></div>
+    <div class="metric"><div class="metric-accent" style="background:var(--green)"></div><div class="metric-label">This Month Gross</div><div class="metric-value text-green">${fmt(totG)}</div><div class="metric-sub">Before TDS</div></div>
+    <div class="metric"><div class="metric-accent" style="background:var(--red)"></div><div class="metric-label">TDS Deducted</div><div class="metric-value text-red">${fmt(totT)}</div><div class="metric-sub">${totSaved>0?'<span style="color:var(--purple)">+'+fmt(totSaved)+' exempt</span>':'Per FD rate'}</div></div>
+    <div class="metric"><div class="metric-accent" style="background:var(--teal)"></div><div class="metric-label">Net In-Hand</div><div class="metric-value text-teal">${fmt(totNet)}</div><div class="metric-sub">After TDS this month</div></div>
+    <div class="metric"><div class="metric-accent" style="background:${pocket>0?'var(--amber)':'var(--green)'}"></div><div class="metric-label">From Pocket</div><div class="metric-value" style="color:${pocket>0?'var(--amber)':'var(--green)'}">${fmt(pocket)}</div><div class="metric-sub">Shortfall vs ${fmt(rent)} rent</div></div>
+    <div class="metric"><div class="metric-accent" style="background:${cov>=100?'var(--green)':cov>=70?'var(--amber)':'var(--red)'}"></div><div class="metric-label">Rent Coverage</div><div class="metric-value" style="color:${cov>=100?'var(--green)':cov>=70?'var(--amber)':'var(--red)'}">${cov}%</div><div class="metric-bar"><div class="metric-bar-fill" style="width:${Math.min(cov,100)}%;background:${cov>=100?'var(--green)':cov>=70?'var(--amber)':'var(--red)'}"></div></div></div>
+    <div class="metric"><div class="metric-accent" style="background:var(--accent)"></div><div class="metric-label">Annual Net Income</div><div class="metric-value text-accent">${fmt(annNet)}</div><div class="metric-sub">${pct(annNet,goal)}% of ${fmt(goal)} goal<div class="metric-bar"><div class="metric-bar-fill" style="width:${Math.min(pct(annNet,goal),100)}%;background:var(--accent)"></div></div></div></div>
+    <div class="metric"><div class="metric-accent" style="background:var(--purple)"></div><div class="metric-label">Shriram Finance</div><div class="metric-value text-purple">${shriramFDs.length}</div><div class="metric-sub">FDs \xb7 EOM payout \xb7 ${fmt(shriramFDs.reduce((a,f)=>a+f.principal,0))}</div></div>
+  `;
+  let alerts='';
+  state.fds.forEach(fd=>{
+    const dl=daysLeft(fd);
+    if(dl>=0&&dl<=30&&state.settings.matAlert)alerts+=`<div class="alert alert-amber">\u26a0 <strong>${fd.bank}</strong> FD matures in <strong>${dl} days</strong> (${new Date(fd.maturity).toLocaleDateString('en-IN')}). Plan renewal!</div>`;
+    if(dl<0)alerts+=`<div class="alert alert-red">\ud83d\udd34 <strong>${fd.bank}</strong> FD has matured. Please renew or move funds.</div>`;
+    if(grossPM(fd)*12>40000&&fd.tdsMode==='none'&&state.settings.tdsAlert)alerts+=`<div class="alert alert-blue">\u2139 <strong>${fd.bank}</strong>: Annual interest exceeds &#8377;40,000 \u2014 TDS mandatory even with 15H/G.</div>`;
+  });
+  if(shriramFDs.length)alerts=`<div class="alert alert-purple">\ud83c\udfd7 <strong>Shriram Finance (${shriramFDs.length} FDs):</strong> Interest paid on the <strong>last day of every calendar month</strong>, not on deposit anniversary. All calculations reflect this.</div>`+alerts;
+  if(cov>=100)alerts=`<div class="alert alert-green">\u2705 FD interest fully covers your rent of ${fmt(rent)}. Surplus: ${fmt(totNet-rent)}/month.</div>`+alerts;
+  document.getElementById('dashAlerts').innerHTML=alerts;
+  const d12=getMonthlyData(12);
+  dc('cf');charts.cf=new Chart(document.getElementById('chartCashflow').getContext('2d'),{type:'bar',data:{labels:d12.map(d=>d.label),datasets:[{label:'Net Interest',data:d12.map(d=>Math.round(d.net)),backgroundColor:'rgba(34,200,122,0.7)',borderRadius:3},{label:'From Pocket',data:d12.map(d=>Math.round(d.pocket)),backgroundColor:'rgba(245,166,35,0.7)',borderRadius:3},{label:'Rent',data:d12.map(d=>d.rent),type:'line',borderColor:'rgba(247,90,90,0.8)',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{stacked:true,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10}}},y:{stacked:true,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10},callback:v=>'&#8377;'+Math.round(v/1000)+'k'}}}}});
+  const bm={};state.fds.forEach(f=>{if(!bm[f.bank])bm[f.bank]={p:0,c:f.color};bm[f.bank].p+=f.principal;});
+  const bk=Object.keys(bm);dc('alloc');charts.alloc=new Chart(document.getElementById('chartAlloc').getContext('2d'),{type:'doughnut',data:{labels:bk,datasets:[{data:bk.map(b=>bm[b].p),backgroundColor:bk.map(b=>bm[b].c||'#4f8ef7'),borderWidth:2,borderColor:'#1e2330'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#8d93a8',font:{size:11},padding:12,boxWidth:10,boxHeight:10}}},cutout:'62%'}});
+  const re=document.getElementById('recentActivity');
+  re.innerHTML=state.activity.length?'<div class="timeline">'+state.activity.slice(0,8).map(a=>`<div class="timeline-item"><div class="timeline-dot" style="background:var(--accent)"></div><div class="timeline-content"><div class="timeline-title">${a.msg}</div><div class="timeline-sub">${new Date(a.ts).toLocaleString('en-IN')}</div></div></div>`).join('')+'</div>':'<p style="color:var(--text3);font-size:13px;padding:1rem">No activity yet.</p>';
+}
+
+function renderCards(){
+  const filt=document.getElementById('fdFilter').value,srt=document.getElementById('fdSort').value;
+  let fds=[...state.fds];
+  if(filt==='active')fds=fds.filter(f=>daysLeft(f)>30);
+  else if(filt==='maturing')fds=fds.filter(f=>{const d=daysLeft(f);return d>=0&&d<=30;});
+  else if(filt==='matured')fds=fds.filter(f=>daysLeft(f)<0);
+  if(srt==='bank')fds.sort((a,b)=>a.bank.localeCompare(b.bank));
+  else if(srt==='principal')fds.sort((a,b)=>b.principal-a.principal);
+  else if(srt==='rate')fds.sort((a,b)=>b.rate-a.rate);
+  else if(srt==='maturity')fds.sort((a,b)=>new Date(a.maturity)-new Date(b.maturity));
+  document.getElementById('fdCountLabel').textContent=fds.length+' FD'+(fds.length!==1?'s':'')+' \xb7 Total: '+fmt(state.fds.reduce((a,f)=>a+f.principal,0));
+  if(!fds.length){document.getElementById('fdCards').innerHTML='<div style="text-align:center;padding:3rem;color:var(--text3);grid-column:1/-1"><p>No FDs match this filter.</p></div>';return;}
+  const now=new Date(),yr=now.getFullYear(),mo=now.getMonth();
+  document.getElementById('fdCards').innerHTML=fds.map(fd=>{
+    const s=fdStatus(fd),g=grossPM(fd),t=tdsFor(fd,yr,mo),net=g-t;
+    const exempt=tdsRateFor(fd,yr,mo)===0&&fd.tdsMode!=='none';
+    const mat=new Date(fd.maturity).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+    const matAmt=fd.principal+fd.principal*(fd.rate/100)*(daysBetween(fd.start,fd.maturity)/365);
+    const tdsLabel=fd.tdsMode==='none'?'No TDS':exempt?'TDS exempt ('+fd.tdsExempt+'mo)':fd.tdsRate+'% TDS';
+    const tdsCls=fd.tdsMode==='none'?'badge-green':exempt?'badge-purple':'badge-red';
+    return `<div class="fd-card">
+      <div class="fd-card-accent" style="background:${fd.color||'#4f8ef7'}"></div>
+      <div class="fd-card-head">
+        <div>
+          <div class="fd-bank">${fd.bank}</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px">${fd.type}${fd.holder?' \xb7 '+fd.holder:''}</div>
+          ${isEOM(fd)?'<div class="eom-tag">\ud83d\uddd3 End-of-month payout</div>':''}
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
+          <span class="badge ${s.c}">${s.l}</span>
+          <span class="badge ${tdsCls}">${tdsLabel}</span>
+          <div class="fd-actions">
+            <button class="btn btn-icon btn-sm" onclick="editFD(${fd.id})" title="Edit"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+            <button class="btn btn-icon btn-sm btn-danger" onclick="confirmDel(${fd.id})" title="Delete"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div style="font-family:'DM Serif Display',serif;font-size:1.4rem;color:var(--text);margin-bottom:2px">${fmt(fd.principal)}</div>
+      <div style="font-size:12px;color:var(--text3)">${fd.rate}% p.a. \xb7 ${fd.payout} payout</div>
+      <div class="fd-card-stats">
+        <div class="fd-stat"><div class="fd-stat-label">Gross/mo</div><div class="fd-stat-val text-green">${fmt(g)}</div></div>
+        <div class="fd-stat"><div class="fd-stat-label">TDS/mo</div><div class="fd-stat-val" style="color:${exempt?'var(--purple)':'var(--red)'}">${exempt?'Exempt':fmt(t)}</div></div>
+        <div class="fd-stat"><div class="fd-stat-label">Net/mo</div><div class="fd-stat-val text-teal">${fmt(net)}</div></div>
+      </div>
+      <div class="fd-card-footer"><span>Matures: ${mat}</span><span>\u2248${fmt(matAmt)}</span></div>
+      ${fd.notes?`<div style="font-size:11px;color:var(--text3);margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">\ud83d\udcdd ${fd.notes}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function onBankInput(){
+  const v=document.getElementById('f_bank').value.toLowerCase();
+  if(v.includes('shriram')){document.getElementById('f_payoutStyle').value='endOfMonth';updatePayoutHint();}
+}
+function updatePayoutHint(){
+  const s=document.getElementById('f_payoutStyle').value;
+  document.getElementById('payoutHint').textContent=s==='endOfMonth'?'\ud83c\udfd7 Shriram Finance: interest credited on last day of each calendar month.':'Interest credited on same date as FD start date each month.';
+}
+function updateTDSUI(){document.getElementById('tdsRateGroup').style.display=document.getElementById('f_tdsMode').value==='none'?'none':'flex';}
+
+function clearForm(){
+  editingId=null;
+  document.getElementById('addFdTitle').textContent='Add Fixed Deposit';
+  document.getElementById('saveFdBtn').textContent='Save FD';
+  ['f_bank','f_accno','f_holder','f_notes'].forEach(id=>document.getElementById(id).value='');
+  ['f_principal','f_rate'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f_type').value='Regular';
+  document.getElementById('f_payout').value='monthly';
+  document.getElementById('f_payoutStyle').value='dateToDate';
+  document.getElementById('f_tdsMode').value='pct';
+  document.getElementById('f_tdsRate').value='10';
+  document.getElementById('f_tdsExempt').value='2';
+  document.getElementById('f_start').value=new Date().toISOString().split('T')[0];
+  document.getElementById('f_maturity').value='';
+  document.getElementById('addFdError').style.display='none';
+  updateTDSUI();updatePayoutHint();
+}
+
+function saveFD(){
+  const bank=document.getElementById('f_bank').value.trim(),principal=parseFloat(document.getElementById('f_principal').value),rate=parseFloat(document.getElementById('f_rate').value),start=document.getElementById('f_start').value,maturity=document.getElementById('f_maturity').value,errEl=document.getElementById('addFdError');
+  if(!bank)return showErr(errEl,'Bank name is required.');
+  if(!principal||principal<1000)return showErr(errEl,'Enter valid principal (min &#8377;1,000).');
+  if(!rate||rate<=0||rate>25)return showErr(errEl,'Enter valid rate (0-25%).');
+  if(!start||!maturity)return showErr(errEl,'Start and maturity dates required.');
+  if(new Date(start)>=new Date(maturity))return showErr(errEl,'Maturity must be after start date.');
+  errEl.style.display='none';
+  const tdsMode=document.getElementById('f_tdsMode').value,tdsRate=parseFloat(document.getElementById('f_tdsRate').value)||10,tdsExempt=parseInt(document.getElementById('f_tdsExempt').value)||0;
+  const fd={id:editingId||state.nextId++,bank,principal,rate,start,maturity,holder:document.getElementById('f_holder').value.trim(),accno:document.getElementById('f_accno').value.trim(),type:document.getElementById('f_type').value,payout:document.getElementById('f_payout').value,payoutStyle:document.getElementById('f_payoutStyle').value,tdsMode,tdsRate,tdsExempt,notes:document.getElementById('f_notes').value.trim(),color:editingId?(state.fds.find(f=>f.id===editingId)||{}).color||PALETTE[state.fds.length%PALETTE.length]:PALETTE[(state.nextId-2)%PALETTE.length],created:editingId?(state.fds.find(f=>f.id===editingId)||{}).created||Date.now():Date.now()};
+  if(editingId){state.fds=state.fds.map(f=>f.id===editingId?fd:f);log('Updated: '+bank+' \u2014 '+fmt(principal)+' @ '+rate+'%');notify('\u2705 Updated '+bank+' FD','green');}
+  else{state.fds.push(fd);log('Added: '+bank+' \u2014 '+fmt(principal)+' @ '+rate+'%');notify('\u2705 Added '+bank+' FD','green');}
+  save();editingId=null;showPage('my-fds');
+}
+function showErr(el,msg){el.innerHTML=msg;el.style.display='flex';}
+
+function editFD(id){
+  const fd=state.fds.find(f=>f.id===id);if(!fd)return;
+  editingId=id;
+  document.getElementById('addFdTitle').textContent='Edit FD \u2014 '+fd.bank;
+  document.getElementById('saveFdBtn').textContent='Update FD';
+  document.getElementById('f_bank').value=fd.bank;
+  document.getElementById('f_accno').value=fd.accno||'';
+  document.getElementById('f_holder').value=fd.holder||'';
+  document.getElementById('f_type').value=fd.type||'Regular';
+  document.getElementById('f_principal').value=fd.principal;
+  document.getElementById('f_rate').value=fd.rate;
+  document.getElementById('f_start').value=fd.start;
+  document.getElementById('f_maturity').value=fd.maturity;
+  document.getElementById('f_payout').value=fd.payout;
+  document.getElementById('f_payoutStyle').value=fd.payoutStyle||'dateToDate';
+  document.getElementById('f_tdsMode').value=fd.tdsMode||'pct';
+  document.getElementById('f_tdsRate').value=fd.tdsRate!=null?fd.tdsRate:10;
+  document.getElementById('f_tdsExempt').value=fd.tdsExempt!=null?fd.tdsExempt:2;
+  document.getElementById('f_notes').value=fd.notes||'';
+  document.getElementById('addFdError').style.display='none';
+  updateTDSUI();updatePayoutHint();showPage('add-fd');
+}
+function cancelEdit(){editingId=null;showPage('my-fds');}
+function confirmDel(id){document.getElementById('confirmDelBtn').onclick=()=>delFD(id);document.getElementById('delModal').classList.add('open');}
+function delFD(id){const fd=state.fds.find(f=>f.id===id);if(fd){log('Deleted: '+fd.bank+' \u2014 '+fmt(fd.principal));notify('\ud83d\uddd1 Deleted '+fd.bank,'red');}state.fds=state.fds.filter(f=>f.id!==id);save();closeModal();renderCards();}
+function closeModal(){document.querySelectorAll('.modal-overlay').forEach(m=>m.classList.remove('open'));}
+
+function setMonthlyView(mode){
+  monthlyViewMode=mode;
+  document.getElementById('mvt-cards').classList.toggle('active',mode==='cards');
+  document.getElementById('mvt-table').classList.toggle('active',mode==='table');
+  document.getElementById('monthCardsView').style.display=mode==='cards'?'block':'none';
+  document.getElementById('monthTableView').style.display=mode==='table'?'block':'none';
+}
+
+function renderMonthly(){
+  const n=parseInt(document.getElementById('monthRange').value),data=getMonthlyData(n);
+  const now=new Date(),curYr=now.getFullYear(),curMo=now.getMonth();
+  const tG=data.reduce((a,d)=>a+d.gross,0),tT=data.reduce((a,d)=>a+d.tds,0),tN=data.reduce((a,d)=>a+d.net,0),tP=data.reduce((a,d)=>a+d.pocket,0),tS=data.reduce((a,d)=>a+d.savedTDS,0),tSurp=data.reduce((a,d)=>a+d.surplus,0);
+
+  /* Summary strip */
+  document.getElementById('monthlySummaryStrip').innerHTML=`
+    <div class="mss-item"><div class="mss-label">Period Gross</div><div class="mss-val text-green">${fmt(tG)}</div></div>
+    <div class="mss-item"><div class="mss-label">TDS Deducted</div><div class="mss-val text-red">${fmt(tT)}</div></div>
+    <div class="mss-item"><div class="mss-label">Net Received</div><div class="mss-val text-teal">${fmt(tN)}</div></div>
+    <div class="mss-item"><div class="mss-label">From Pocket</div><div class="mss-val text-amber">${fmt(tP)}</div></div>
+    <div class="mss-item"><div class="mss-label">Surplus Earned</div><div class="mss-val text-green">${fmt(tSurp)}</div></div>
+    <div class="mss-item"><div class="mss-label">TDS Saved</div><div class="mss-val text-purple">${fmt(tS)}</div></div>
+  `;
+
+  /* Charts */
+  const rent=state.settings.rent;
+  dc('mMain');charts.mMain=new Chart(document.getElementById('chartMonthlyMain').getContext('2d'),{type:'bar',data:{labels:data.map(d=>d.label),datasets:[
+    {label:'Net Received',data:data.map(d=>Math.round(d.net)),backgroundColor:'rgba(34,200,122,0.7)',borderRadius:3,stack:'a'},
+    {label:'Rent (target)',data:data.map(()=>rent),type:'line',borderColor:'rgba(247,90,90,0.85)',borderWidth:2,borderDash:[5,3],pointRadius:0,fill:false,stack:undefined}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8d93a8',font:{size:11},boxWidth:10}}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:9}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10},callback:v=>'₹'+Math.round(v/1000)+'k'}}}}});
+
+  dc('mPocket');charts.mPocket=new Chart(document.getElementById('chartMonthlyPocket').getContext('2d'),{type:'bar',data:{labels:data.map(d=>d.label),datasets:[
+    {label:'From Pocket',data:data.map(d=>Math.round(d.pocket)),backgroundColor:data.map(d=>d.pocket>0?'rgba(245,166,35,0.75)':'rgba(34,200,122,0.5)'),borderRadius:3},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.raw>0?'Pocket: ₹'+ctx.raw.toLocaleString('en-IN'):'Surplus: ₹'+Math.round(data[ctx.dataIndex].surplus).toLocaleString('en-IN')}}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:9}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10},callback:v=>'₹'+Math.round(v/1000)+'k'}}}}});
+
+  /* Month cards */
+  document.getElementById('monthCardsGrid').innerHTML=data.map(d=>{
+    const isCurrent=(d.yr===curYr&&d.mo===curMo);
+    const isPast=new Date(d.yr,d.mo+1,0)<now&&!isCurrent;
+    const covColor=d.coverage>=100?'var(--green)':d.coverage>=70?'var(--amber)':'var(--red)';
+    let pocketHTML='';
+    if(d.pocket>0){pocketHTML=`<span class="pocket-pill from-pocket">↑ ${fmt(d.pocket)} from pocket</span>`;}
+    else if(d.surplus>0){pocketHTML=`<span class="pocket-pill surplus">+${fmt(d.surplus)} surplus</span>`;}
+    else{pocketHTML=`<span class="pocket-pill balanced">Balanced</span>`;}
+    const tdsHtml=d.tds>0?`<span class="tds-chip">TDS −${fmt(d.tds)}</span>`:'';
+    const savedHtml=d.savedTDS>0?`<span class="tds-chip saved-chip">Exempt +${fmt(d.savedTDS)}</span>`:'';
+    return`<div class="month-card${isCurrent?' is-current':''}${isPast?' is-past':''}">
+      <div class="month-card-header">
+        <div class="month-card-name">${d.label}</div>
+        <div style="display:flex;align-items:center;gap:6px">
+          ${isCurrent?'<span class="month-now-tag">THIS MONTH</span>':''}
+          <span style="font-size:11px;color:var(--text3)">${d.paying}/${d.active} paying</span>
+        </div>
+      </div>
+      <div class="month-flow">
+        <div class="month-flow-cell"><div class="month-flow-label">Gross Interest</div><div class="month-flow-val text-green">${fmt(d.gross)}</div></div>
+        <div class="month-flow-cell"><div class="month-flow-label">Net Received</div><div class="month-flow-val text-teal">${fmt(d.net)}</div></div>
+        <div class="month-flow-cell"><div class="month-flow-label">Rent Target</div><div class="month-flow-val">${fmt(d.rent)}</div></div>
+        <div class="month-flow-cell"><div class="month-flow-label">Rent Coverage</div><div class="month-flow-val" style="color:${covColor}">${d.coverage}%</div></div>
+      </div>
+      <div class="month-bottom">
+        ${pocketHTML}
+        <div style="font-size:11px;color:var(--text3);text-align:right">${isPast?'Past':'Projected'}</div>
+      </div>
+      <div class="coverage-bar-bg"><div class="coverage-bar-fill" style="width:${Math.min(d.coverage,100)}%;background:${covColor}"></div></div>
+      <div class="coverage-lbl">${d.coverage}% of rent covered by FD interest</div>
+      ${(tdsHtml||savedHtml)?`<div class="month-tds-row">${tdsHtml}${savedHtml}</div>`:''}
+    </div>`;
+  }).join('');
+
+  /* Table view */
+  document.getElementById('monthlyTbody').innerHTML=data.map(d=>`<tr>
+    <td><strong>${d.label}</strong>${(d.yr===curYr&&d.mo===curMo)?' <span class="badge badge-blue" style="font-size:9px;padding:1px 5px">Now</span>':''}</td>
+    <td><span class="badge badge-blue">${d.paying}/${d.active}</span></td>
+    <td class="text-green fw-600">${fmt(d.gross)}</td>
+    <td class="text-purple">${d.savedTDS>0?fmt(d.savedTDS):'—'}</td>
+    <td class="text-red">${d.tds>0?fmt(d.tds):'—'}</td>
+    <td class="fw-600">${fmt(d.net)}</td>
+    <td>${fmt(d.rent)}</td>
+    <td class="${d.pocket>0?'text-amber fw-600':'text-green'}">${d.pocket>0?fmt(d.pocket):'—'}</td>
+    <td><span class="badge ${d.coverage>=100?'badge-green':d.coverage>=70?'badge-amber':'badge-red'}">${d.coverage}%</span></td>
+    <td class="${d.surplus>0?'text-green':'text-muted'}">${d.surplus>0?fmt(d.surplus):'—'}</td>
+  </tr>`).join('');
+}
+
+function renderAnalytics(){
+  const d12=getMonthlyData(12),rent=state.settings.rent;
+  let alerts='';
+  const bi={};state.fds.forEach(f=>{bi[f.bank]=(bi[f.bank]||0)+grossPM(f)*12;});
+  Object.entries(bi).forEach(([b,i])=>{if(i>40000)alerts+=`<div class="alert alert-amber">\ud83d\udccb <strong>${b}</strong>: Annual interest \u2248 ${fmt(i)} \u2014 TDS mandatory above &#8377;40,000.</div>`;});
+  document.getElementById('analyticsAlerts').innerHTML=alerts;
+  dc('stk');charts.stk=new Chart(document.getElementById('chartStacked').getContext('2d'),{type:'bar',data:{labels:d12.map(d=>d.label),datasets:[{label:'Net Interest',data:d12.map(d=>Math.round(d.net)),backgroundColor:'rgba(34,200,122,0.75)',borderRadius:3},{label:'Pocket',data:d12.map(d=>Math.round(d.pocket)),backgroundColor:'rgba(245,166,35,0.75)',borderRadius:3},{label:'Rent',data:d12.map(()=>rent),type:'line',borderColor:'rgba(247,90,90,0.8)',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8d93a8',font:{size:11},boxWidth:10}}},scales:{x:{stacked:true,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10}}},y:{stacked:true,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10},callback:v=>'&#8377;'+Math.round(v/1000)+'k'}}}}});
+  const bm={};state.fds.forEach(f=>{if(!bm[f.bank])bm[f.bank]={rates:[],c:f.color};bm[f.bank].rates.push(f.rate);});
+  const bk=Object.keys(bm),ar=bk.map(b=>+(bm[b].rates.reduce((a,r)=>a+r,0)/bm[b].rates.length).toFixed(2));
+  dc('rt');charts.rt=new Chart(document.getElementById('chartRates').getContext('2d'),{type:'bar',data:{labels:bk,datasets:[{label:'Avg Rate %',data:ar,backgroundColor:bk.map(b=>bm[b].c||'#4f8ef7'),borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10},callback:v=>v+'%'}},y:{grid:{display:false},ticks:{color:'#8d93a8',font:{size:11}}}}}});
+  const proj=getMonthlyData(24);
+  dc('proj');charts.proj=new Chart(document.getElementById('chartProjection').getContext('2d'),{type:'line',data:{labels:proj.map(d=>d.label),datasets:[{label:'Net Interest',data:proj.map(d=>Math.round(d.net)),borderColor:'#4f8ef7',backgroundColor:'rgba(79,142,247,0.1)',fill:true,tension:0.4,pointRadius:0},{label:'Rent',data:proj.map(()=>rent),borderColor:'rgba(247,90,90,0.6)',borderDash:[4,3],borderWidth:1.5,pointRadius:0,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8d93a8',font:{size:11},boxWidth:10}}},scales:{x:{grid:{display:false},ticks:{color:'#8d93a8',font:{size:9},maxTicksLimit:8}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10},callback:v=>'&#8377;'+Math.round(v/1000)+'k'}}}}});
+  const tdsBm={};state.fds.forEach(f=>{if(!tdsBm[f.bank])tdsBm[f.bank]={t:0,c:f.color};tdsBm[f.bank].t+=grossPM(f)*(f.tdsMode==='none'?0:(f.tdsRate||10)/100);});
+  const tk=Object.keys(tdsBm);
+  dc('tds');charts.tds=new Chart(document.getElementById('chartTDS').getContext('2d'),{type:'bar',data:{labels:tk,datasets:[{label:'TDS/month',data:tk.map(b=>Math.round(tdsBm[b].t)),backgroundColor:tk.map(b=>tdsBm[b].c||'rgba(247,90,90,0.7)'),borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#8d93a8',font:{size:11}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10},callback:v=>'&#8377;'+v}}}}});
+  document.getElementById('analyticsTable').innerHTML=`<div class="card-title">FD performance summary</div><div class="table-wrap" style="border:none"><table><thead><tr><th>Institution</th><th>Holder</th><th>Principal</th><th>Rate</th><th>Payout Style</th><th>TDS</th><th>Gross/yr</th><th>TDS/yr</th><th>Net/yr</th></tr></thead><tbody>${state.fds.map(f=>{const g=grossPM(f)*12,t=(f.tdsMode==='none'?0:(f.tdsRate||10)/100)*g;return`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${f.color||'#4f8ef7'};margin-right:7px;vertical-align:middle"></span>${f.bank}</td><td style="font-size:12px;color:var(--text2)">${f.holder||'\u2014'}</td><td class="fw-600">${fmt(f.principal)}</td><td class="text-amber">${f.rate}%</td><td>${f.payoutStyle==='endOfMonth'?'<span class="badge badge-purple">End of Month</span>':'<span class="badge badge-blue">Date-to-Date</span>'}</td><td><span class="badge ${f.tdsMode==='none'?'badge-green':'badge-red'}">${f.tdsMode==='none'?'No TDS':f.tdsRate+'% ('+f.tdsExempt+'mo)'}</span></td><td class="text-green">${fmt(g)}</td><td class="text-red">${fmt(t)}</td><td class="fw-600 text-teal">${fmt(g-t)}</td></tr>`;}).join('')}<tr style="font-weight:600;border-top:2px solid var(--border2)"><td colspan="2">Total</td><td>${fmt(state.fds.reduce((a,f)=>a+f.principal,0))}</td><td>${(state.fds.length?state.fds.reduce((a,f)=>a+f.rate,0)/state.fds.length:0).toFixed(2)}%</td><td colspan="2"></td><td class="text-green">${fmt(state.fds.reduce((a,f)=>a+grossPM(f),0)*12)}</td><td class="text-red">${fmt(state.fds.reduce((a,f)=>a+grossPM(f)*(f.tdsMode==='none'?0:(f.tdsRate||10)/100),0)*12)}</td><td class="text-teal">${fmt(state.fds.reduce((a,f)=>a+grossPM(f)*(1-(f.tdsMode==='none'?0:(f.tdsRate||10)/100)),0)*12)}</td></tr></tbody></table></div>`;
+}
+
+function renderMaturity(){
+  const sorted=[...state.fds].sort((a,b)=>new Date(a.maturity)-new Date(b.maturity));
+  const upcoming=sorted.filter(f=>daysLeft(f)>=0),matured=sorted.filter(f=>daysLeft(f)<0),n30=sorted.filter(f=>{const d=daysLeft(f);return d>=0&&d<=30;});
+  const totMat=upcoming.reduce((a,f)=>a+f.principal+(f.principal*(f.rate/100)*(daysBetween(f.start,f.maturity)/365)),0);
+  document.getElementById('maturityMetrics').innerHTML=`
+    <div class="metric"><div class="metric-label">Upcoming</div><div class="metric-value text-accent">${upcoming.length}</div><div class="metric-sub">${fmt(totMat)} at maturity</div></div>
+    <div class="metric"><div class="metric-label">In 30 days</div><div class="metric-value ${n30.length?'text-amber':'text-green'}">${n30.length}</div><div class="metric-sub">${n30.length?'Action needed':'All clear'}</div></div>
+    <div class="metric"><div class="metric-label">Matured</div><div class="metric-value ${matured.length?'text-red':'text-green'}">${matured.length}</div><div class="metric-sub">${matured.length?'Please renew':'None pending'}</div></div>
+    <div class="metric"><div class="metric-label">Total at Maturity</div><div class="metric-value text-teal">${fmt(totMat)}</div><div class="metric-sub">Principal + est. interest</div></div>
+  `;
+  document.getElementById('maturityList').innerHTML=sorted.length?sorted.map(fd=>{
+    const dl=daysLeft(fd),matAmt=fd.principal+fd.principal*(fd.rate/100)*(daysBetween(fd.start,fd.maturity)/365),cls=dl<0?'past':dl<=30?'near':'ok';
+    return`<div class="mt-item ${cls}"><div style="font-size:13px;font-weight:500;color:var(--text)">${fd.bank}${isEOM(fd)?' <span style="font-size:10px;color:var(--purple)">[EOM]</span>':''}</div><div style="font-size:12px;color:var(--text3)">${new Date(fd.maturity).toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})} \xb7 ${dl<0?'<span style="color:var(--red)">Matured '+Math.abs(dl)+'d ago</span>':'<span style="color:'+(dl<=30?'var(--amber)':'var(--green)')+'">'+dl+' days</span>'}</div><div style="font-size:12px;color:var(--text2);margin-top:3px">${fmt(fd.principal)} \u2192 ~${fmt(matAmt)}</div></div>`;
+  }).join(''):'<p style="color:var(--text3);font-size:13px;padding:1rem">No FDs yet.</p>';
+  document.getElementById('reinvestPlanner').innerHTML=upcoming.length?upcoming.map(fd=>{
+    const mAmt=Math.round(fd.principal+fd.principal*(fd.rate/100)*(daysBetween(fd.start,fd.maturity)/365)),nM=Math.round(mAmt*fd.rate/100/12);
+    return`<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px"><div><div style="font-weight:500">${fd.bank}</div><div style="font-size:11px;color:var(--text3)">${new Date(fd.maturity).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</div></div><div style="text-align:right"><div class="text-teal fw-600">~${fmt(mAmt)}</div><div style="font-size:11px;color:var(--text3)">\u2192 ${fmt(nM)}/mo @ ${fd.rate}%</div></div></div>`;
+  }).join(''):'<div style="color:var(--text3);font-size:13px;padding:1rem">No upcoming maturities.</div>';
+  const mo={};upcoming.forEach(fd=>{const k=new Date(fd.maturity).toLocaleDateString('en-IN',{month:'short',year:'2-digit'});mo[k]=(mo[k]||0)+fd.principal;});
+  const ml=Object.keys(mo);dc('mat');
+  if(ml.length)charts.mat=new Chart(document.getElementById('chartMaturity').getContext('2d'),{type:'bar',data:{labels:ml,datasets:[{label:'Principal maturing',data:ml.map(k=>mo[k]),backgroundColor:'rgba(79,142,247,0.7)',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#8d93a8',font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10},callback:v=>'&#8377;'+Math.round(v/1000)+'k'}}}}});
+}
+
+function loadSettings(){
+  document.getElementById('s_rent').value=state.settings.rent;
+  document.getElementById('s_goal').value=state.settings.goal;
+  document.getElementById('s_tdsAlert').checked=state.settings.tdsAlert!==false;
+  document.getElementById('s_matAlert').checked=state.settings.matAlert!==false;
+}
+function recalcAll(){renderDashboard();}
+
+function resetToDefaults(){if(!confirm('Reset to your 11 FDs from 31-May-2026 statement?'))return;state.fds=DEFAULT_FDS.map(f=>({...f}));state.nextId=20;log('Reset to defaults (31-May-2026 statement)');save();notify('\u2705 Reset to your statement FDs','green');renderDashboard();}
+
+function exportData(){const j=JSON.stringify(state,null,2),b=new Blob([j],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='fd-tracker-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(u);notify('\ud83d\udce5 Backup downloaded!','green');}
+function importData(e){const file=e.target.files[0];if(!file)return;const r=new FileReader();r.onload=ev=>{try{const im=JSON.parse(ev.target.result);if(!im.fds||!Array.isArray(im.fds))throw 1;state={...state,...im};save();renderDashboard();notify('\u2705 Imported '+im.fds.length+' FDs','green');}catch{notify('\u274c Import failed','red');}};r.readAsText(file);e.target.value='';}
+function exportMonthlyCSV(){const n=parseInt(document.getElementById('monthRange')?.value||12),data=getMonthlyData(n);const rows=[['Month','Paying FDs','Active FDs','Gross','TDS Saved','TDS Deducted','Net','Rent','From Pocket','Surplus','Coverage %']];data.forEach(d=>rows.push([d.label,d.paying,d.active,Math.round(d.gross),Math.round(d.savedTDS),Math.round(d.tds),Math.round(d.net),d.rent,Math.round(d.pocket),Math.round(d.surplus),d.coverage]));const csv=rows.map(r=>r.join(',')).join('\n'),b=new Blob([csv],{type:'text/csv'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='fd-monthly-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(u);notify('\ud83d\udcca CSV exported!','green');}
+function clearData(){if(!confirm('Permanently delete all FD data?'))return;localStorage.removeItem(LS);state=loadState();notify('\ud83d\uddd1 All data cleared.','amber');renderDashboard();}
+
+/* ═══════════════════════════════════════════════════
+   STATEMENT RECONCILIATION
+   ═══════════════════════════════════════════════════ */
+
+let reconFilter='all';
+
+// Get calculated gross+tds for a given month (yr,mo) — either for all FDs or a specific fdId
+function calcForMonth(yr, mo, fdId) {
+  let gross=0, tds=0;
+  state.fds.forEach(fd=>{
+    if(fdId && fdId!=='__all__' && String(fd.id)!==String(fdId)) return;
+    if(!isActiveIn(fd,yr,mo)||!payoutIn(fd,yr,mo)) return;
+    gross += grossPM(fd);
+    tds   += tdsFor(fd,yr,mo);
+  });
+  return {gross, tds, net:gross-tds};
+}
+
+function reconStatusFor(entry) {
+  const tol = 50; // ₹50 tolerance for rounding differences
+  const gDiff = entry.actualGross - entry.calcGross;
+  const absDiff = Math.abs(gDiff);
+  if(absDiff <= tol) return 'matched';
+  if(gDiff > tol) return 'over';
+  return 'under';
+}
+
+function reconStatusLabel(status) {
+  if(status==='matched') return '<span class="recon-status recon-matched">✓ Matched</span>';
+  if(status==='over')    return '<span class="recon-status recon-over">↑ Over-credited</span>';
+  if(status==='under')   return '<span class="recon-status recon-under">↓ Under-credited</span>';
+  return '<span class="recon-status recon-pending">? Pending</span>';
+}
+
+function setReconFilter(f, el) {
+  reconFilter = f;
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  renderStatement();
+}
+
+function populateFDSelect() {
+  const sel = document.getElementById('re_fd');
+  sel.innerHTML = '<option value="__all__">All FDs (combined total)</option>';
+  // Group by bank
+  const banks = {};
+  state.fds.forEach(fd=>{ if(!banks[fd.bank]) banks[fd.bank]=[]; banks[fd.bank].push(fd); });
+  Object.entries(banks).forEach(([bank, fds])=>{
+    const grp = document.createElement('optgroup');
+    grp.label = bank;
+    fds.forEach(fd=>{
+      const opt = document.createElement('option');
+      opt.value = fd.id;
+      opt.textContent = `${fd.bank} — ₹${(fd.principal/100000).toFixed(1)}L @ ${fd.rate}%`;
+      grp.appendChild(opt);
+    });
+    sel.appendChild(grp);
+  });
+  // Set default month to current
+  const now = new Date();
+  document.getElementById('re_month').value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+}
+
+function addReconEntry() {
+  const errEl = document.getElementById('reconEntryError');
+  errEl.style.display='none';
+  const monthVal = document.getElementById('re_month').value;
+  const fdId = document.getElementById('re_fd').value;
+  const actualGross = parseFloat(document.getElementById('re_gross').value);
+  const actualTDS   = parseFloat(document.getElementById('re_tds').value)||0;
+  const notes = document.getElementById('re_notes').value.trim();
+  if(!monthVal) { errEl.textContent='Please select a month.'; errEl.style.display='flex'; return; }
+  if(isNaN(actualGross)||actualGross<0) { errEl.textContent='Enter a valid gross interest amount.'; errEl.style.display='flex'; return; }
+  const [yr,mo] = monthVal.split('-').map(Number);
+  const calc = calcForMonth(yr, mo-1, fdId);
+  const fdLabel = fdId==='__all__' ? 'All FDs' : (state.fds.find(f=>String(f.id)===String(fdId))?.bank||'FD');
+  const entry = {
+    id: Date.now(),
+    month: monthVal,       // "2026-05"
+    yr, mo: mo-1,          // JS month 0-indexed
+    fdId,
+    fdLabel,
+    actualGross,
+    actualTDS,
+    calcGross: calc.gross,
+    calcTDS:   calc.tds,
+    notes,
+    createdAt: Date.now()
+  };
+  if(!state.reconEntries) state.reconEntries=[];
+  // Check for duplicate month+fdId
+  const dup = state.reconEntries.find(e=>e.month===monthVal && e.fdId===fdId);
+  if(dup) {
+    if(!confirm(`An entry already exists for ${fdLabel} in ${monthVal}. Replace it?`)) return;
+    state.reconEntries = state.reconEntries.filter(e=>!(e.month===monthVal && e.fdId===fdId));
+  }
+  state.reconEntries.push(entry);
+  log(`Statement logged: ${fdLabel} ${monthVal} — Actual ₹${Math.round(actualGross).toLocaleString('en-IN')}`);
+  save();
+  // Reset form
+  document.getElementById('re_gross').value='';
+  document.getElementById('re_tds').value='';
+  document.getElementById('re_notes').value='';
+  notify('📄 Statement entry logged','green');
+  renderStatement();
+}
+
+function deleteReconEntry(id) {
+  if(!confirm('Delete this statement entry?')) return;
+  state.reconEntries = state.reconEntries.filter(e=>e.id!==id);
+  save(); renderStatement();
+  notify('🗑 Entry deleted','amber');
+}
+
+function renderStatement() {
+  if(!state.reconEntries) state.reconEntries=[];
+  populateFDSelect();
+  const entries = state.reconEntries.map(e=>({
+    ...e,
+    calcGross: calcForMonth(e.yr, e.mo, e.fdId).gross,
+    calcTDS:   calcForMonth(e.yr, e.mo, e.fdId).tds,
+    status: reconStatusFor({...e, calcGross: calcForMonth(e.yr, e.mo, e.fdId).gross})
+  }));
+
+  // Sort
+  const sortMode = document.getElementById('reconSortSel')?.value||'date-desc';
+  entries.sort((a,b)=>{
+    if(sortMode==='date-asc')  return a.createdAt-b.createdAt;
+    if(sortMode==='variance')  return Math.abs(b.actualGross-b.calcGross)-Math.abs(a.actualGross-a.calcGross);
+    return b.createdAt-a.createdAt;
+  });
+
+  // Summary metrics
+  const totalActualGross  = entries.reduce((s,e)=>s+e.actualGross,0);
+  const totalCalcGross    = entries.reduce((s,e)=>s+e.calcGross,0);
+  const totalActualTDS    = entries.reduce((s,e)=>s+e.actualTDS,0);
+  const totalCalcTDS      = entries.reduce((s,e)=>s+e.calcTDS,0);
+  const totalGrossVar     = totalActualGross - totalCalcGross;
+  const totalTDSVar       = totalActualTDS   - totalCalcTDS;
+  const matched           = entries.filter(e=>e.status==='matched').length;
+  const accuracy          = entries.length ? Math.round(matched/entries.length*100) : 0;
+  const accColor          = accuracy>=90?'var(--green)':accuracy>=70?'var(--amber)':'var(--red)';
+
+  document.getElementById('reconMetrics').innerHTML=`
+    <div class="recon-metric"><div class="recon-metric-accent" style="background:var(--green)"></div>
+      <div class="recon-metric-label">Actual Gross (total)</div>
+      <div class="recon-metric-val text-green">${fmt(totalActualGross)}</div>
+      <div class="recon-metric-sub">${entries.length} entries logged</div></div>
+    <div class="recon-metric"><div class="recon-metric-accent" style="background:var(--accent)"></div>
+      <div class="recon-metric-label">Calculated Gross</div>
+      <div class="recon-metric-val text-accent">${fmt(totalCalcGross)}</div>
+      <div class="recon-metric-sub">Tracker estimate</div></div>
+    <div class="recon-metric"><div class="recon-metric-accent" style="background:${totalGrossVar>=0?'var(--teal)':'var(--red)'}"></div>
+      <div class="recon-metric-label">Interest Variance</div>
+      <div class="recon-metric-val" style="color:${totalGrossVar>=0?'var(--teal)':'var(--red)'}">${totalGrossVar>=0?'+':''}${fmt(totalGrossVar)}</div>
+      <div class="recon-metric-sub">${totalGrossVar>0?'Bank paid more than calc':'Tracker over-estimated'}</div></div>
+    <div class="recon-metric"><div class="recon-metric-accent" style="background:var(--red)"></div>
+      <div class="recon-metric-label">Actual TDS (total)</div>
+      <div class="recon-metric-val text-red">${fmt(totalActualTDS)}</div>
+      <div class="recon-metric-sub">TDS variance: ${totalTDSVar>=0?'+':''}${fmt(totalTDSVar)}</div></div>
+    <div class="recon-metric"><div class="recon-metric-accent" style="background:var(--teal)"></div>
+      <div class="recon-metric-label">Actual Net Received</div>
+      <div class="recon-metric-val text-teal">${fmt(totalActualGross-totalActualTDS)}</div>
+      <div class="recon-metric-sub">vs calc ${fmt(totalCalcGross-totalCalcTDS)}</div></div>
+    <div class="recon-metric"><div class="recon-metric-accent" style="background:${accColor}"></div>
+      <div class="recon-metric-label">Tracker Accuracy</div>
+      <div class="recon-metric-val" style="color:${accColor}">${accuracy}%</div>
+      <div class="recon-metric-sub">${matched}/${entries.length} entries matched (±₹50)</div></div>
+  `;
+
+  // Charts — by month (aggregate all FDs)
+  const byMonth={};
+  entries.forEach(e=>{
+    const k=e.month;
+    if(!byMonth[k]){byMonth[k]={label:new Date(e.yr,e.mo,1).toLocaleDateString('en-IN',{month:'short',year:'2-digit'}),actualGross:0,calcGross:0,variance:0};}
+    byMonth[k].actualGross+=e.actualGross;
+    byMonth[k].calcGross+=e.calcGross;
+    byMonth[k].variance+=e.actualGross-e.calcGross;
+  });
+  const mKeys=Object.keys(byMonth).sort();
+  const mData=mKeys.map(k=>byMonth[k]);
+
+  dc('reconInt');
+  if(mData.length) {
+    charts.reconInt=new Chart(document.getElementById('chartReconInterest').getContext('2d'),{
+      type:'bar',
+      data:{
+        labels:mData.map(d=>d.label),
+        datasets:[
+          {label:'Actual Gross',data:mData.map(d=>Math.round(d.actualGross)),backgroundColor:'rgba(34,200,122,0.7)',borderRadius:3},
+          {label:'Calculated',data:mData.map(d=>Math.round(d.calcGross)),backgroundColor:'rgba(79,142,247,0.5)',borderRadius:3}
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8d93a8',font:{size:11},boxWidth:10}}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10},callback:v=>'₹'+Math.round(v/1000)+'k'}}}}
+    });
+  } else {
+    document.getElementById('chartReconInterest').getContext('2d').clearRect(0,0,999,999);
+  }
+
+  dc('reconVar');
+  if(mData.length) {
+    charts.reconVar=new Chart(document.getElementById('chartReconVariance').getContext('2d'),{
+      type:'bar',
+      data:{
+        labels:mData.map(d=>d.label),
+        datasets:[{
+          label:'Variance (Actual−Calc)',
+          data:mData.map(d=>Math.round(d.variance)),
+          backgroundColor:mData.map(d=>d.variance>=0?'rgba(45,212,191,0.7)':'rgba(247,90,90,0.7)'),
+          borderRadius:3
+        }]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>(ctx.raw>=0?'+':'')+ctx.raw.toLocaleString('en-IN')}}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8d93a8',font:{size:10},callback:v=>(v>=0?'+':'')+Math.round(v/1000)+'k'}}}}
+    });
+  }
+
+  // Filter entries
+  let filtered = entries;
+  if(reconFilter==='matched') filtered=entries.filter(e=>e.status==='matched');
+  else if(reconFilter==='over') filtered=entries.filter(e=>e.status==='over');
+  else if(reconFilter==='under') filtered=entries.filter(e=>e.status==='under');
+  else if(reconFilter==='unresolved') filtered=entries.filter(e=>e.status!=='matched');
+
+  // Entries list
+  const listEl = document.getElementById('reconEntriesList');
+  if(!filtered.length) {
+    listEl.innerHTML=`<div class="recon-empty"><div class="recon-empty-icon">📋</div><div style="font-size:14px;font-weight:500;margin-bottom:6px">${entries.length?'No entries match this filter':'No statement entries yet'}</div><div style="font-size:13px">${entries.length?'Try clearing the filter above':'Use the form above to log your first bank statement entry'}</div></div>`;
+  } else {
+    listEl.innerHTML = filtered.map(e=>{
+      const gDiff=e.actualGross-e.calcGross;
+      const tDiff=e.actualTDS-e.calcTDS;
+      const gDiffFmt=(v)=>v===0?'<span class="recon-diff-zero">✓ 0</span>':(v>0?`<span class="recon-diff-pos">+${fmt(v)}</span>`:`<span class="recon-diff-neg">${fmt(v)}</span>`);
+      const monthLabel=new Date(e.yr,e.mo,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'});
+      return`<div class="recon-entry-row" style="grid-template-columns:auto 1fr 1fr 1fr 1fr 1fr auto">
+        <div style="min-width:130px">
+          <div style="font-weight:500;font-size:13px">${e.fdLabel}</div>
+          ${e.notes?`<div style="font-size:11px;color:var(--text3);margin-top:1px">${e.notes}</div>`:''}
+        </div>
+        <div style="font-weight:600">${monthLabel}</div>
+        <div>
+          <div class="text-green fw-600">${fmt(e.actualGross)}</div>
+          <div style="font-size:11px;color:var(--text3)">calc: ${fmt(e.calcGross)}</div>
+          <div style="font-size:11px;margin-top:2px">${gDiffFmt(Math.round(gDiff))}</div>
+        </div>
+        <div style="color:var(--text3);font-size:12px">${fmt(e.calcGross)}</div>
+        <div>
+          <div class="text-red fw-600">${fmt(e.actualTDS)}</div>
+          <div style="font-size:11px;color:var(--text3)">calc: ${fmt(e.calcTDS)}</div>
+          <div style="font-size:11px;margin-top:2px">${gDiffFmt(Math.round(tDiff))}</div>
+        </div>
+        <div style="color:var(--text3);font-size:12px">${fmt(e.calcTDS)}</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          ${reconStatusLabel(e.status)}
+          <button onclick="deleteReconEntry(${e.id})" class="btn btn-icon btn-sm btn-danger" title="Delete"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Bank-wise accuracy table
+  const bankMap={};
+  entries.forEach(e=>{
+    const b=e.fdLabel;
+    if(!bankMap[b]){bankMap[b]={entries:0,totalActual:0,totalCalc:0,matched:0,totalTDSActual:0,totalTDSCalc:0};}
+    bankMap[b].entries++;
+    bankMap[b].totalActual+=e.actualGross;
+    bankMap[b].totalCalc+=e.calcGross;
+    bankMap[b].totalTDSActual+=e.actualTDS;
+    bankMap[b].totalTDSCalc+=e.calcTDS;
+    if(e.status==='matched') bankMap[b].matched++;
+  });
+  const bankEl=document.getElementById('bankReconTable');
+  if(!Object.keys(bankMap).length){
+    bankEl.innerHTML='<div style="color:var(--text3);font-size:13px;padding:0.5rem 0">No entries logged yet.</div>';
+  } else {
+    bankEl.innerHTML=Object.entries(bankMap).map(([bank,d])=>{
+      const variance=d.totalActual-d.totalCalc;
+      const acc=d.entries?Math.round(d.matched/d.entries*100):0;
+      const accC=acc>=90?'var(--green)':acc>=70?'var(--amber)':'var(--red)';
+      const tdsVar=d.totalTDSActual-d.totalTDSCalc;
+      return`<div class="bank-recon-row">
+        <div><div style="font-weight:600;font-size:13px">${bank}</div><div style="font-size:11px;color:var(--text3)">${d.entries} entr${d.entries===1?'y':'ies'}</div></div>
+        <div style="text-align:right"><div style="font-size:12px;color:var(--text3)">Interest Var.</div><div style="font-weight:700;color:${variance>=0?'var(--teal)':'var(--red)'}">${variance>=0?'+':''}${fmt(variance)}</div></div>
+        <div style="text-align:right"><div style="font-size:12px;color:var(--text3)">TDS Var.</div><div style="font-weight:700;color:${tdsVar>=0?'var(--teal)':'var(--red)'}">${tdsVar>=0?'+':''}${fmt(tdsVar)}</div></div>
+        <div style="text-align:right"><div style="font-size:12px;color:var(--text3)">Actual Net</div><div style="font-weight:700;color:var(--text)">${fmt(d.totalActual-d.totalTDSActual)}</div></div>
+        <div style="text-align:right"><div style="font-size:12px;color:var(--text3)">Accuracy</div><div style="font-weight:700;color:${accC}">${acc}%</div><div style="font-size:10px;color:var(--text3)">${d.matched}/${d.entries} matched</div></div>
+      </div>`;
+    }).join('');
+  }
+}
+
+function exportReconCSV(){
+  if(!state.reconEntries||!state.reconEntries.length){notify('No entries to export','amber');return;}
+  const rows=[['Month','FD/Bank','Actual Gross','Calc Gross','Gross Variance','Actual TDS','Calc TDS','TDS Variance','Actual Net','Calc Net','Status','Notes']];
+  state.reconEntries.forEach(e=>{
+    const calc=calcForMonth(e.yr,e.mo,e.fdId);
+    const status=reconStatusFor({...e,calcGross:calc.gross});
+    rows.push([e.month,e.fdLabel,Math.round(e.actualGross),Math.round(calc.gross),Math.round(e.actualGross-calc.gross),Math.round(e.actualTDS),Math.round(calc.tds),Math.round(e.actualTDS-calc.tds),Math.round(e.actualGross-e.actualTDS),Math.round(calc.gross-calc.tds),status,e.notes||'']);
+  });
+  const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const b=new Blob([csv],{type:'text/csv'}),u=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=u;a.download='fd-reconciliation-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(u);
+  notify('📊 Reconciliation CSV exported','green');
+}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if(e.altKey&&e.key==='a')showPage('add-fd');if(e.altKey&&e.key==='d')showPage('dashboard');if(e.altKey&&e.key==='s')showPage('statement');});
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal();}));
+renderDashboard();
+</script>
+</body>
+</html>
